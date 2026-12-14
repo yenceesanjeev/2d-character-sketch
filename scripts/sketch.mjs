@@ -11,7 +11,7 @@
 //   node sketch.mjs render <sketch.json> [options] a whole sketch -> out/<name>/sketch.mp4 and a contact sheet
 //   node sketch.mjs script <sketch.json>           print a sketch as a readable script with its estimated length
 //   node sketch.mjs starters [id ...|all]           list the ready-made characters and picture them, or copy some into characters/
-//   node sketch.mjs options hair|face|props [id]        every hair style, or every thing to hold, on one character -> characters/options-<kind>-<id>.png
+//   node sketch.mjs options hair|clothes|face|props [id]        every hair style, or every thing to hold, on one character -> characters/options-<kind>-<id>.png
 //   node sketch.mjs options rooms                  every room, with two of the folder's characters in it -> characters/options-rooms.png
 //   node sketch.mjs options things [id]            every thing that can be placed in a room, beside one character -> characters/options-things-<id>.png
 //   node sketch.mjs reactions <id> [name|group ...] a reel of the stock reactions on one character -> out/reactions-<id>/sketch.mp4,
@@ -38,14 +38,14 @@ import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/pro
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FPS, W, H, bodies, createCast as makeCast, createScene, expressions, hairStyles, hanging, motions, motionStrengths, poseOf, props, table, walkCue } from './cutout-draw.mjs';
+import { FPS, W, H, bodies, createCast as makeCast, createScene, expressions, hairStyles, topStyles, hanging, motions, motionStrengths, poseOf, props, table, walkCue } from './cutout-draw.mjs';
 import { builtIn, lights, placeNotes, things, weathers } from './cutout-sets.mjs';
 import { CAPTION_STYLES, captionCues, captionSetting, captionSvg, srt } from './captions.mjs';
 
 // The standalone sketch still has an explicitly directed one-wink routine.
 const createCast = specs => makeCast(specs, { allowWinks: true });
 const HERE = dirname(fileURLToPath(import.meta.url));
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 const sha = (input) => createHash('sha256').update(input).digest('hex');
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -78,7 +78,7 @@ const png = (svg) => run('rsvg-convert', ['-f', 'png'], svg);
 const HEX = /^#[0-9a-f]{6}$/i;
 const tone = (hex, by) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * by))).toString(16).padStart(2, '0')).join('');
 const COLOURS = { skin: '#d0976a', hair: '#2b2024', top: '#6d7c8b', inner: '#f1f2ee', legs: '#4a4f5c', shoe: '#3a332f' };
-const FRONTS = ['tee', 'shirt', 'open', 'hoodie'], GLASSES = ['rimless', 'thick', 'steel', 'round', 'shades', 'ar'], PROPS = Object.keys(props), BEARDS = ['full', 'goatee', 'stubble'],
+const GLASSES = ['rimless', 'thick', 'steel', 'round', 'shades', 'ar'], PROPS = Object.keys(props), BEARDS = ['full', 'goatee', 'stubble'],
   HATS = ['beanie', 'cap', 'turban', 'headscarf', 'hardhat', 'chef', 'sunhat', 'headband', 'party'], BOTTOMS = ['trousers', 'shorts', 'skirt', 'dress'], AGES = ['child', 'teen', 'adult', 'elder'], KINDS = ['person', 'robot', 'screen', 'visor', 'orb'];
 // Hats that look wrong in the default slate: a hard hat is yellow and a chef's hat white unless the file says otherwise.
 const HAT_COLOURS = { hardhat: '#f0c230', chef: '#f7f4ec', sunhat: '#e3cf9c', party: '#d9415f', headband: '#d9415f' };
@@ -100,9 +100,9 @@ function character(raw, file) {
     if (spec[key] !== undefined && !HEX.test(spec[key])) bad(`${key} "${spec[key]}" must be a colour like #7d8449`);
   if (HEX.test(spec.hair)) spec.strand ??= tone(spec.hair, 1.5);
   spec.style ??= 'short';
-  if (!hairStyles[spec.style]) bad(`style "${spec.style}" is not a hair style. Choose from: ${Object.keys(hairStyles).join(', ')}`);
+  if (!Object.hasOwn(hairStyles, spec.style)) bad(`style "${spec.style}" is not a hair style. Choose from: ${Object.keys(hairStyles).join(', ')}`);
   spec.front ??= 'tee';
-  if (!FRONTS.includes(spec.front)) bad(`front "${spec.front}" must be one of: ${FRONTS.join(', ')}`);
+  if (!topStyles.includes(spec.front)) bad(`front "${spec.front}" must be one of: ${topStyles.join(', ')}`);
   if (spec.glasses && !GLASSES.includes(spec.glasses)) bad(`glasses "${spec.glasses}" must be one of: ${GLASSES.join(', ')}`);
   if (spec.beard !== undefined && !BEARDS.includes(spec.beard)) bad(`beard "${spec.beard}" must be one of: ${BEARDS.join(', ')}`);
   if (spec.hat !== undefined && !HATS.includes(spec.hat)) bad(`hat "${spec.hat}" must be one of: ${HATS.join(', ')}`);
@@ -173,6 +173,7 @@ function sheetSvg(spec, kit) {
 // Every choice for one part, drawn on one character, so a person can pick by looking: each hair style from the
 // front, three-quarter and side. More kinds of part can be added to PARTS as they become choices.
 const PARTS = {
+  clothes: { names: () => topStyles },
   hair: { names: () => Object.keys(hairStyles), with: (spec, name) => ({ ...spec, style: name }) },
   props: { names: () => Object.keys(props) },
   things: { names: () => Object.keys(things) },
@@ -207,13 +208,28 @@ function thingsSvg(spec) {
       label(x, y + 250, `${name}${thing.front ? '  ·  in front of people' : wall ? '  ·  on the wall' : ''}`, 14, 700, 'start') + label(x, y + 267, thing.note, 12, 400, 'start'); }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f7f1e6"/>` + label(40, 44, `${names.length} things to place in a room, beside ${spec.name}`, 22, 700, 'start') + tiles + `</svg>`;
 }
+function clothesSvg(spec) {
+  const columns = 4, width = 1740, height = 80+Math.ceil(topStyles.length/columns)*448;
+  const tiles = topStyles.map((front, i) => {
+    const kit = createCast({ one: { ...spec, front } }).one;
+    const x = 30+(i%columns)*422, y = 76+Math.floor(i/columns)*448;
+    return `<rect x="${x}" y="${y}" width="410" height="434" rx="18" fill="#fffaf1"/>`+
+      at(x+110,y+158,.78,kit.standing(0)) + at(x+302,y+158,.78,kit.standing(.67))+
+      label(x+205,y+407,front,21,700);
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#eae3d6"/>`+
+    label(40,48,`${topStyles.length} tops on ${spec.name}`,26,700,'start')+tiles+'</svg>';
+}
 function optionsSvg(kind, spec) {
+  if (kind === 'clothes') return clothesSvg(spec);
   if (kind === 'props') return propsSvg(spec);
   if (kind === 'things') return thingsSvg(spec);
-  const names = PARTS[kind].names(), columns = 5, rows = Math.ceil(names.length / columns), width = 40 + columns * 372, height = 90 + rows * 226;
+  const names = PARTS[kind].names(), columns = 4, rows = Math.ceil(names.length / columns), width = 52 + columns * 456, height = 90 + rows * 262;
   const tiles = names.map((name, i) => {
-    const x = 40 + (i % columns) * 372, y = 86 + Math.floor(i / columns) * 226, kit = createCast({ one: PARTS[kind].with(spec, name) }).one;
-    return [[0, 62], [0.55, 178], [1, 294]].map(([turn, dx]) => at(x + dx, y + 150, 0.9, kit.head({ turn, look: 'neutral', mouth: 'X' }))).join('') + label(x + 178, y + 196, name, 15, 700);
+    const x = 26 + (i % columns) * 456, y = 76 + Math.floor(i / columns) * 262, kit = createCast({ one: PARTS[kind].with(spec, name) }).one;
+    const scale = Math.min(.86, 61 / (spec.head[0] + 23));
+    return `<rect x="${x}" y="${y}" width="444" height="250" rx="16" fill="#fffaf1"/>` +
+      [[0, 80], [0.55, 222], [1, 364]].map(([turn, dx]) => at(x + dx, y + 149, scale, kit.head({ turn, look: 'neutral', mouth: 'X' }))).join('') + label(x + 222, y + 230, name, 19, 700);
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f7f1e6"/>` +
     label(40, 46, `${names.length} ${kind} choices, on ${spec.name}: front, three-quarter, side`, 22, 700, 'start') + tiles + `</svg>`;
@@ -224,6 +240,22 @@ function lineupSvg(specs, kits) {
   const ids = Object.keys(specs), width = Math.max(600, 120 + ids.length * 200);
   const figures = ids.map((id, i) => at(160 + i * 200, 250 + 273 * 0.9 * (1 - specs[id].height), 0.9 * specs[id].height, kits[id].standing(i % 2 ? -0.3 : 0.3, specs[id].resting, expressions[specs[id].resting].mouth)) + label(160 + i * 200, 540, `${specs[id].name} · ${id}`, 15, 700)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="580" viewBox="0 0 ${width} 580"><rect width="${width}" height="580" fill="#f7f1e6"/>${figures}</svg>`;
+}
+
+// A labelled grid keeps a large library legible without changing cast sheets for individual sketches.
+function startersSvg(specs, kits) {
+  const cast = Object.values(specs), cols = 6, height = 82 + Math.ceil(cast.length / cols) * 450;
+  const cards = cast.map(({ id, name, resting, height, style, front, hat, kind }, i) => {
+    const x = 32 + i % cols * 270, y = 72 + Math.floor(i / cols) * 450, size = .74 * height;
+    const art = kits[id].figure({ ...poseOf('rest', true), standing: true, turn: i % cols < 3 ? .32 : -.32,
+      look: resting, mouth: expressions[resting].mouth });
+    const outline = kind && kind !== 'person' ? kind : hat ?? style;
+    return `<rect x="${x}" y="${y}" width="254" height="434" rx="18" fill="#fffaf1"/>`+
+      at(x+127, y+356-size*273, size, art) + label(x+127, y+391, name, 21, 700)+
+      label(x+127, y+415, `${outline} · ${front}`, 16);
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1668" height="${height}"><rect width="100%" height="100%" fill="#eae3d6"/>`+
+    label(34,46,`${cast.length} starter characters`,28,700,'start')+cards+'</svg>';
 }
 
 async function sheets(workspace, only) {
@@ -1467,7 +1499,7 @@ try {
     if (!wanted.length) {
       for (const item of all) console.log(`${item.id.padEnd(7)} ${item.description}`);
       const specs = Object.fromEntries(all.map((item) => [item.id, character(item, `${item.id}.json`)]));
-      await writeFile(join(folder, 'starters.png'), await png(lineupSvg(specs, createCast(specs))));
+      await writeFile(join(folder, 'starters.png'), await png(startersSvg(specs, createCast(specs))));
       console.log(`${all.length} starter characters, pictured in ${join(folder, 'starters.png')}`);
       console.log('Copy some into this folder with: sketch.mjs starters <id> [<id> ...]   or   sketch.mjs starters all');
     } else for (const id of wanted) {

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { bodies, createCast, createScene, hairStyles, poseOf, props } from './cutout-draw.mjs';
+import { bodies, createCast, createScene, hairStyles, topStyles, poseOf, props } from './cutout-draw.mjs';
 import { CAPTION_STYLES, captionSetting, captionSvg } from './captions.mjs';
 import { GESTURES, MOMENTS, REACTIONS, character, check, compile, lipSync, readable, speak, suspect } from './sketch.mjs';
 
@@ -263,7 +263,7 @@ test('a paid reply is kept when its conversion fails, and the next run uses it i
 });
 
 test('every hair style draws from the front, three-quarter, side and behind', () => {
-  assert.ok(Object.keys(hairStyles).length >= 20);
+  assert.ok(Object.keys(hairStyles).length >= 32);
   for (const style of Object.keys(hairStyles)) {
     const kit = createCast({ one: character({ id: 'one', style }, 'one.json') }).one;
     for (const turn of [0, 0.55, 1, -1]) { const art = kit.head({ turn }); assert.ok(art.startsWith('<g') && !/NaN|undefined/.test(art), `${style} at turn ${turn}`); }
@@ -271,9 +271,25 @@ test('every hair style draws from the front, three-quarter, side and behind', ()
   }
 });
 
+test('tops turn, sit and keep both sleeve lengths drawable on every hairstyle', () => {
+  assert.ok(topStyles.length >= 14);
+  for (const style of Object.keys(hairStyles)) for (const front of topStyles) {
+    for (const sleeve of [.35, .93]) {
+      const spec = character({ id: 'one', style, front, sleeve }, 'one.json');
+      const kit = createCast({ one: spec }).one;
+      for (const turn of [-1, 0, .55, 1]) {
+        const art = kit.figure({ ...poseOf('offer', true), turn, standing: true, sitting: turn === .55, look: 'happy', mouth: 'A' });
+        assert.doesNotMatch(art, /NaN|undefined|Infinity/, `${style} / ${front} / ${turn}`);
+      }
+      assert.doesNotMatch(kit.behind(), /NaN|undefined|Infinity/);
+    }
+  }
+  assert.throws(() => character({ style: 'constructor' }, 'one.json'), /hair style/);
+});
+
 test('the starter cast is valid, and no two starters share an outline or a top colour', () => {
   const cast = JSON.parse(readFileSync(new URL('../starter-cast.json', import.meta.url), 'utf8'));
-  assert.ok(cast.length >= 12);
+  assert.ok(cast.length >= 36);
   for (const item of cast) { const spec = character(item, `${item.id}.json`); assert.ok(spec.description && hairStyles[spec.style], item.id); assert.match(createCast({ one: spec }).one.standing(0.3), /^</); }
   // What tells people apart first is the outline of the head: the hair shape, or the headwear over it, or a machine's head.
   const outline = (item) => (item.kind && item.kind !== 'person' ? item.kind : item.hat ?? item.style);

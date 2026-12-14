@@ -34,8 +34,8 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | `description` | One line on the sheet, for people | any text |
 | `skin` | Skin colour | hex (`#d0976a`) |
 | `hair` | Hair and eyebrow colour | hex (`#2b2024`) |
-| `style` | Hair shape. Run `sketch.mjs options hair <id>` to see every one on a character from three angles. | `swept`, `part`, `unkempt`, `short`, `fluffy`, `long`, `bun`, `bald`, and a first batch added 2026-11-12 that the user has not yet reviewed: `afro`, `receding`, `bangs`, `bob`, `lob`, `ponytail`, `spiky`, `pigtails`, `buns`, `flattop`, `mohawk`, `stubble` (a recently shaved head: close dots of new hair), `balding` (a bare crown with hair round the sides), `curtains` (`short`) |
-| `strand` | Thin highlight lines in the hair. Only `swept`, `part` and `unkempt` draw them. | hex (a lighter tone of `hair`) |
+| `style` | Hair shape. Run `sketch.mjs options hair <id>` to see every one on a character from three angles. | `swept`, `part`, `unkempt`, `short`, `fluffy`, `long`, `bun`, `bald`, and a first batch added 2026-11-12 that the user has not yet reviewed: `afro`, `receding`, `bangs`, `bob`, `lob`, `ponytail`, `spiky`, `pigtails`, `buns`, `flattop`, `mohawk`, `stubble` (a recently shaved head: close dots of new hair), `balding` (a bare crown with hair round the sides), `curtains`, `pixie`, `high-puff`, `braids`, `locs`, `waves`, `pompadour`, `low-bun`, `coils`, `mullet`, `angled-bob` (`short`) |
+| `strand` | Thin highlight lines in the hair. Used on selected styles including `pixie`, `braids`, `locs` and `waves`. | hex (a lighter tone of `hair`) |
 | `temple` | A few grey streaks at the sideburn | hex (none) |
 | `head` | Head half-width and half-height | two numbers from 40 to 70 (`[49, 60]`) |
 | `glasses` | Glasses. `shades` are sunglasses: the eyes do not show through them, so most expressions are lost. | `rimless`, `thick`, `steel`, `round`, `shades`, `ar` (see-through augmented-reality lenses, 2026-11-27) (none) |
@@ -51,7 +51,7 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | `earrings`, `necklace`, `bindi` | Jewellery, each a colour | hex (none) |
 | `tiredEyes` | A small line under each eye | `true` (off) |
 | `top` | Main clothing colour | hex (`#6d7c8b`) |
-| `front` | What the top is | `tee`, `shirt`, `open`, `hoodie` (`tee`) |
+| `front` | What the top is | `tee`, `shirt`, `open`, `hoodie`, `blazer`, `cardigan`, `polo`, `rugby`, `overalls`, `kurta`, `varsity`, `wrap`, `turtleneck`, `safari` (`tee`) |
 | `inner` | What shows under an `open` top | hex (`#f1f2ee`) |
 | `mark` | A small print on the inner tee of an `open` top | hex (none) |
 | `checks` | A check pattern on a `shirt` | `true` (off) |
@@ -75,7 +75,9 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | `holds` | Something always in their hand, set separately for standing and seated. For something held in one scene only, use `holding` in the sketch instead. | `{ "standing": "mug" }`, `{ "seated": "pen" }` or both keys. Things (69; `options props <id>` draws them all): `phone`, `mug`, `pen`, `book`, `clipboard`, `mic`, `cup`, `glass`, `bottle`, `tablet`, `folder`, `sandwich`, `apple`, `pizza`, `gift`, `flowers`, `remote`, `keys`, `card`, `trophy`, `sign`, and from 2026-11-26: `laptop`, `newspaper`, `letter`, `cash`, `box`, `umbrella`, `broom`, `balloon`, `wrench`, `hammer`, `paintbrush`, `spatula`, `pan`, `tray`, `cake`, `icecream`, `burger`, `donut`, `popcorn`, `wine`, `camera`, `megaphone`, `magnifier`, `torch`, `flask`, `controller`, `ball`, `bat`, `racket`, `guitar`, `teddy`, `plant`, `bulb`, `candle`, from 2026-11-27 for a future world: `holophone`, `holotablet`, `hologram`, `futurecup`, `scanner`, `pass`, `battery`, `chip`, `parcel`, and five carried with the arm down: `briefcase`, `bag`, `suitcase`, `cane`, `cable` |
 | `voice` | Their voice, one entry per engine you use. The `say` name must match a name from `sketch.mjs voices` exactly. | `{ "say": "Daniel", "openvoice": "EN-BR", "elevenlabs": "<voice id>", "sarvam": "<speaker>" }` |
 
-`front` in practice: `tee` is a plain top. `shirt` adds a button line. `open` is a jacket, cardigan or overshirt over an inner tee. `hoodie` adds a hood, pocket and drawstrings. A top ends at the hip unless `long` is set.
+`front` in practice: `tee` is a plain top. `shirt` adds a button line. `open` is a jacket, cardigan or overshirt over an inner tee. `hoodie` adds a hood, pocket and drawstrings. A top ends at the hip unless `long` is set or the top is a `kurta`, which defaults to 0.42. Set `long` to 0 for a short version.
+
+Use `node scripts/sketch.mjs options clothes <id>` to compare all 14 on your character. `top` sets the fabric. `inner` sets contrast details such as the sleeves on a `varsity` jacket, the shirt under `overalls`, the bands on a `rugby` top and the sash on `wrap`. For overalls, match `legs` to `top`. Try `sleeve` 0.35 on a polo and 0.93 on a blazer. A headscarf deliberately covers the hairstyle. Hair and fabric follow the head and body without independent physics.
 
 **Types of character, as recipes** (2026-11-26; drawn and checked by the agent, not yet reviewed by the user). Each is a few fields on the ordinary file, and they combine:
 
@@ -87,7 +89,7 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | Doctor or scientist | `"front": "open"`, white `top`, `"long": 0.55`, `"holds": { "standing": "clipboard" }` |
 | Chef | `"hat": "chef"`, white `shirt`, `"apron"` |
 | Builder | `"hat": "hardhat"`, `"vest": "#f08a24"`, `"hiVis": true` |
-| Kurta or tunic | `"front": "tee"` or `"shirt"`, `"long": 0.5` to `0.6`, pale `legs` |
+| Kurta or tunic | `"front": "kurta"`, contrasting `inner`, pale `legs` |
 | Child | `"age": "child"`, `"bottom": "shorts"` or a short `dress` |
 | Grandparent | `"age": "elder"`, grey `hair`, `"glasses": "round"`, a `scarf`, `"holds": { "standing": "cane" }` |
 | Robot | `"kind": "robot"`, grey `skin`, `"head": [52, 52]`, `"accent"` |

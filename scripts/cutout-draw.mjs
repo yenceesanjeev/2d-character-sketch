@@ -141,7 +141,30 @@ export const hairStyles = {
   // A bare crown with hair left round the sides and back.
   balding:{ rx:8, ry:30, band:true, fringe:'', strands:'' },
   curtains:{ rx:5, ry:46, fringe:'M-56 -70C-60 -150 60 -150 56 -70C52 -90 30 -102 2 -112C-30 -102 -52 -90 -56 -70Z', strands:'M0 -112V-126' },
+  // The fringe sits inside the face outline. The shape behind it turns with the skull.
+  pixie: { rx:4, ry:46, lift:[[-14,-64,31,10,-12],[14,-67,16,9,17]],
+    fringe:'M-58 -68Q-59 -153 0 -143Q59 -148 58 -69Q39 -80 29 -107Q19 -92 -1 -87L4 -94Q-24 -81 -42 -82L-33 -89Z',
+    strands:'M22 -111Q8 -100 -15 -95M13 -116Q-6 -104 -26 -103' },
+  'high-puff': { rx:4, ry:44, fringe:'M-57 -68Q-52 -152 0 -139Q53 -152 57 -68Q30 -108 0 -101Q-35 -107 -57 -68Z', puff:true },
+  braids: { rx:5, ry:45, fringe:'M-56 -63C-63 -153 63 -153 56 -63Q19 -82 0 -106Q-17 -82 -56 -63Z',
+    strands:'M0 -107V-132M-8 -109L-31 -96M8 -109L31 -96', braids:true },
+  locs: { rx:9, ry:51, fringe:'M-57 -65C-64 -158 64 -158 57 -65L44 -79Q34 -69 29 -91Q17 -78 13 -96Q0 -83 -5 -96Q-22 -76 -22 -91Q-42 -67 -41 -84Z',
+    strands:'M-16 -119Q-20 -103 -31 -94M6 -123Q6 -106 1 -100M18 -115Q19 -102 24 -95', locs:true },
+  waves: { rx:8, ry:51, fringe:'M-57 -61Q-66 -144 0 -138Q62 -144 57 -62Q34 -65 19 -103Q12 -89 -5 -93Q-34 -101 -57 -61Z',
+    strands:'M17 -110C4 -96 -16 -110 -32 -97', waves:true },
+  pompadour: { rx:3, ry:44, fringe:'M-57 -71C-53 -143 52 -154 57 -71Q48 -103 24 -102Q-40 -117 -57 -71Z',
+    strands:'M-33 -108Q-13 -121 18 -111', pomp:true },
+  'low-bun': { rx:5, ry:46, fringe:'M-57 -69C-53 -155 53 -155 57 -69Q19 -96 0 -103Q-30 -89 -57 -69Z',
+    strands:'M0 -102V-126M-8 -105L-39 -87M8 -105L39 -87', low:true },
+  coils: { rx:8, ry:49, fringe:'M-57 -70C-56 -159 56 -159 57 -70Q48 -94 36 -87Q26 -98 17 -90Q6 -100 -5 -90Q-21 -99 -31 -88Q-45 -97 -57 -70Z',
+    coils:true },
+  mullet: { rx:5, ry:46, lift:[[-31,-62,19,12,-30],[1,-66,25,13,10],[32,-57,15,12,14]],
+    fringe:'M-57 -69C-55 -152 55 -152 57 -69L34 -99L37 -90L7 -106L19 -94L-23 -102L-12 -96L-39 -97Z', mullet:true },
+  'angled-bob': { rx:9, ry:48, fringe:'M-57 -68C-68 -153 64 -153 57 -65L36 -101Q6 -85 -36 -86L-33 -92Z',
+    strands:'M25 -107Q-6 -92 -34 -95', angled:true },
 };
+
+export const topStyles = ['tee','shirt','open','hoodie','blazer','cardigan','polo','rugby','overalls','kurta','varsity','wrap','turtleneck','safari'];
 
 // A body pose is where the near elbow and wrist go, and which hand drawing ends the arm.
 export const NEAR = [-44, 18], FAR = [44, 18];
@@ -310,6 +333,40 @@ export function kit(P, { allowWinks = false } = {}) {
     return robot || screen ? `M${-R+r} ${top}H${R-r}Q${R} ${top} ${R} ${top+r}V${chin-r}Q${R} ${chin} ${R-r} ${chin}H${-R+r}Q${-R} ${chin} ${-R} ${chin-r}V${top+r}Q${-R} ${top} ${-R+r} ${top}Z`
       : `M0 ${top}C${R*.92} ${top} ${R} ${CY-32} ${R} ${CY-8}C${R} ${CY+30} ${R*.52+jaw} ${chin} ${jaw} ${chin}C${-R*.52+jaw} ${chin} ${-R} ${CY+30} ${-R} ${CY-8}C${-R} ${CY-32} ${-R*.92} ${top} 0 ${top}Z`; };
 
+  // Tied hair sits behind the ears. The far side tucks behind the face in profile.
+  function hairOutline(s) {
+    const ink = P.hair, shine = P.strand ?? P.hair, crown = CY-RY;
+    const around = draw => [-1,1].map(side => {
+      const far = Math.max(0,side*s), k = 1-.68*far;
+      const height = 1-.8*far*far;
+      return `<g transform="translate(${side*(R-4)-s*13-side*far*far*21} ${CY}) scale(${side*k} ${height})">${draw(side)}</g>`;
+    }).join('');
+    if (style.braids) return around(() =>
+      `<path d="M-12 -31Q13 -28 9 0L13 31L-4 32L-18 -16Z" fill="${ink}"/>`+
+      [0,1,2,3,4].map(i=>`<g transform="translate(${5+i*1.8} ${20+i*13}) rotate(-9) scale(${1-i*.075})">
+        <path fill="${ink}" d="M-9 -8Q-18 2 -1 14Q16 3 9 -9Z"/>${line(shine,1.7,'M-8 -1L1 6L9 -1')}</g>`).join('')+
+      `<path fill="${ink}" d="M11 79Q6 89 10 96L23 94L16 78Z"/>${line(P.top,5,'M9 81L18 80')}`);
+    if (style.locs) return around(() => [0,1,2,3].map(i => {
+      const x = -12+i*8, end = [75,64,70,54][i], path = `M${x-8} -35Q${x+9} -15 ${x} 21T${x+4} ${end}`;
+      return line(ink,13,path)+line(shine,1.5,path)+(i===2 ? line('#d4a65a',5,`M${x-7} 47l10 -2`) : '');
+    }).join(''));
+    if (style.angled) return around(side => `<path fill="${ink}" d="M-28 -53Q16 -52 15 -9L12 ${side===1?87:60}L-26 30Z"/>`);
+    if (style.waves) return around(() => `<path fill="${ink}" d="M-33 -56C18 -54 24 -32 15 -6C7 19 36 19 21 50Q12 69 30 74Q6 93 -17 66Q-32 48 -23 22Z"/>`+
+      line(shine,2,'M12 12C23 35 4 36 13 58'));
+    if (style.mullet) return around(() => `<path fill="${ink}" d="M-25 -42Q8 -29 4 15Q5 57 20 65L5 62L10 72L-8 66L-13 75L-30 42Z"/>`);
+    if (style.low) return `<circle fill="${ink}" cx="${-s*(R+13)}" cy="${CY+36}" r="24"/>`+
+      around(()=>`<path fill="${ink}" d="M-27 -31Q14 -31 9 17Q7 52 -29 52Z"/>`);
+    if (style.puff) return `<g transform="translate(${-s*28} ${crown-11})" fill="${ink}">
+      <ellipse rx="32" ry="19"/><circle cx="-23" cy="-2" r="14"/><circle cx="-9" cy="-11" r="13"/>
+      <circle cx="9" cy="-10" r="15"/><circle cx="25" cy="0" r="12"/>${line(P.top,5,'M-19 16Q0 9 19 16')}</g>`;
+    if (style.pomp) return `<g transform="translate(${s*16} ${crown})"><path fill="${ink}" d="M-49 30Q-55 -9 -20 -14C5 -24 48 -33 48 -7Q48 12 33 24Z"/>${line(shine,2,'M-22 -7Q0 -16 24 -15')}</g>`;
+    if (style.coils) return Array.from({length:10},(_,i)=>{
+      const angle = (.08+i*.094)*Math.PI;
+      return `<circle fill="${ink}" cx="${Math.cos(angle)*R-s*5}" cy="${CY-23-Math.sin(angle)*49}" r="${11+i%3}"/>`;
+    }).join('');
+    return '';
+  }
+
   // `turn` runs from -1 (facing screen left) through 0 (front) to 1 (facing screen right).
   function head({ turn = 0, look = 'neutral', mouth = 'X', gaze = [0, 0], lid, tilt = 0, bob = 0, brow:raise = 0, face = expressions[look], squint = 0, mirrored = false } = {}) {
     const yaw = rad(turn*65), s = Math.sin(yaw), c = Math.cos(yaw), facing = turn < 0 ? -1 : 1;
@@ -380,7 +437,7 @@ export function kit(P, { allowWinks = false } = {}) {
     // A mohawk is one ridge over a shaved head: narrow from the front, long from the side.
     const crest = style.crest ? `<path fill="${P.hair}" d="M${-s*6-(10+Math.abs(s)*40)} ${CY-RY+16}Q${-s*6-(8+Math.abs(s)*30)} ${CY-RY-26} ${-s*6+Math.abs(s)*14} ${CY-RY-30}Q${-s*6+(9+Math.abs(s)*36)} ${CY-RY-24} ${-s*6+(10+Math.abs(s)*40)} ${CY-RY+16}Z"/>` : '';
     const band = `<ellipse cx="${-s*9}" cy="${CY-1}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>`;
-    const back = style.bald || style.dots ? '' : style.crest ? crest : style.band ? band : `${long}${tail}${pig}${block}${bun}<ellipse cx="${-s*9}" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>${lift}`;
+    const back = style.bald || style.dots ? '' : style.crest ? crest : style.band ? band : `${hairOutline(s)}${long}${tail}${pig}${block}${bun}<ellipse cx="${-s*9}" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>${lift}`;
     const sides = fill => `<ellipse cx="${-facing*R}" cy="${CY-24}" rx="${7+50*Math.abs(s)}" ry="${40+6*Math.abs(s)}" fill="${fill}"/>`+
       `<ellipse cx="${facing*R}" cy="${CY-24}" rx="${Math.max(0, 7-26*Math.abs(s))}" ry="40" fill="${fill}"/>`;
     const grey = `grey${serial++}`;
@@ -512,6 +569,8 @@ export function kit(P, { allowWinks = false } = {}) {
   function arm(shoulder, elbow, wrist, handName, prop, bend = handBend(handName)) {
     const side = shoulder[0] < 0 ? 1 : -1;
     const turn = Math.atan2(wrist[0]-elbow[0], elbow[1]-wrist[1])*180/Math.PI;
+    const contrast = P.front === 'varsity' || P.front === 'overalls';
+    const fabric = contrast ? P.inner ?? '#f5edda' : P.top, edge = contrast ? P.innerShade ?? '#cfc3ac' : P.topShade;
     const long = P.sleeve > .5;
     const cuff = long ? mixPoint(elbow,wrist,2*P.sleeve-1) : mixPoint(shoulder,elbow,2*P.sleeve);
     // The short curve only rounds the corner. The two straight runs set
@@ -519,12 +578,19 @@ export function kit(P, { allowWinks = false } = {}) {
     const bent = (a,b) => `M${a}L${mixPoint(elbow,a,.18)}Q${elbow} ${mixPoint(elbow,b,.18)}L${b}`;
     let armArt;
     if (long) {
-      armArt = tube(`M${elbow}L${wrist}`,12,P.skin,P.skinShade)+tube(bent(shoulder,cuff),18,P.top,P.topShade);
+      armArt = tube(`M${elbow}L${wrist}`,12,P.skin,P.skinShade)+tube(bent(shoulder,cuff),18,fabric,edge);
     } else {
       const dx = cuff[0]-shoulder[0], dy = cuff[1]-shoulder[1], length = Math.hypot(dx,dy);
-      const sleeve = shape(P.top,P.topShade,`M-10 0A10 10 0 0 1 10 0L9 ${length}Q0 ${length+3} -9 ${length}Z`);
+      const sleeve = shape(fabric,edge,`M-10 0A10 10 0 0 1 10 0L9 ${length}Q0 ${length+3} -9 ${length}Z`);
       const front = length ? `<g transform="translate(${shoulder}) rotate(${Math.atan2(-dx,dy)*180/Math.PI})">${sleeve}</g>` : '';
       armArt = tube(bent(shoulder,wrist),12,P.skin,P.skinShade)+front;
+    }
+    if (P.front === 'varsity' || P.front === 'polo') {
+      const start = long ? elbow : shoulder;
+      const [dx,dy] = [cuff[0]-start[0],cuff[1]-start[1]];
+      const band = P.front === 'varsity' ? P.top : P.inner ?? '#f5edda';
+      armArt += `<g transform="translate(${mixPoint(start,cuff,.88)}) rotate(${Math.atan2(-dx,dy)*180/Math.PI})">`+
+        line(band,4,'M-7 0H7')+'</g>';
     }
     const angle = prop === 'mug' ? Math.max(-14,Math.min(14,turn)) :
       handName === 'press' ? side*Math.min(12, Math.atan2(Math.max(0,Math.abs(wrist[0])-7),32)*180/Math.PI) :
@@ -535,13 +601,78 @@ export function kit(P, { allowWinks = false } = {}) {
     const join = !prop && !long ? line(P.skin,10.5,'M0 0V2') : '';
     return armArt+`<g transform="translate(${wrist}) rotate(${angle}) scale(1.06)">${palm}${join}</g>`;
   }
+  // Draw garment details around the centre seam. The far panel narrows with the turn.
+  function garment(turn, x, back) {
+    const edge = P.topShade, trim = P.inner ?? '#f5edda', seam = P.innerShade ?? '#cfc3ac';
+    const tape = (y,h,colour) => `<rect x="-86" y="${y}" width="172" height="${h}" fill="${colour}"/>`;
+    const pair = d => [-1,1].map(side =>
+      `<g transform="scale(${side*(1-side*turn*.42)} 1)">${d}</g>`).join('');
+    const buttons = (ys,colour=trim) => ys.map(y=>oval(colour,edge,0,y,2.7,2.7)).join('');
+    let front = '', base = '';
+    switch (P.front) {
+      case 'blazer':
+        front = shape(trim,seam,'M-22 -3H22L0 72Z')+
+          pair(shape(P.top,edge,'M16 -3L34 16L22 20L32 26L0 76Z')+line(edge,3,'M16 98H38'))+
+          line(edge,1.8,'M0 76V138')+buttons([81,103],edge)+shape(trim,seam,'M20 51L26 44L35 51Z')+line(edge,2.6,'M18 52H37');
+        break;
+      case 'cardigan':
+        base = tape(119,20,edge)+tape(122,2,trim);
+        front = shape(trim,seam,'M-22 -2H22L0 65Z')+pair(line(edge,6,'M21 0L0 62')+
+          line(edge,2,'M15 84H38V107Q28 112 15 107Z'))+line(edge,8,'M0 63V132')+buttons([64,82,100,118]);
+        break;
+      case 'polo':
+        front = line(edge,8,'M0 0V39')+buttons([21,33])+pair(shape(trim,seam,'M15 -3L28 7L17 24L0 10Z'))+
+          shape(trim,seam,'M19 38H32V48L26 52L19 48Z');
+        break;
+      case 'rugby':
+        base = tape(33,23,trim)+tape(82,23,trim)+tape(60,3,edge)+tape(109,3,edge);
+        front = pair(shape(trim,seam,'M17 -3L29 10L18 22L0 8Z'))+line(edge,3,'M0 11V30');
+        break;
+      case 'overalls':
+        base = tape(-4,145,trim);
+        front = pair(shape(P.top,edge,'M19 -6H34L27 53H15Z'))+
+          shape(P.top,edge,'M-29 38H29L32 89Q50 96 88 94V142H-88V94Q-50 96 -32 89Z')+
+          line(edge,2,'M-17 57H17V77L0 84L-17 77ZM-64 107H64')+
+          pair(oval('#e4af53',edge,21,45,3.8,3.8)+line(edge,2,'M26 131L44 113'));
+        break;
+      case 'kurta':
+        front = line(trim,17,'M0 3V56')+line(edge,2,'M0 4V55')+buttons([15,31,47],edge)+
+          pair(line(trim,2,'M14 5V58L0 70')+line(edge,2,'M26 88V114'));
+        break;
+      case 'varsity':
+        base = tape(116,21,edge)+tape(120,3,trim)+tape(126,2,trim);
+        front = line(edge,6,'M0 0V131')+buttons([20,40,60,80,100])+
+          pair(line(trim,4,'M18 103L34 86'))+line(trim,6,'M14 33L23 55L32 33');
+        break;
+      case 'wrap':
+        base = tape(86,17,trim)+tape(99,3,seam);
+        front = shape(trim,seam,'M-26 -3H26L0 38Z')+line(edge,4,'M-26 0L42 86M26 0L0 35')+
+          shape(trim,seam,'M-27 94L-13 124L-22 121L-31 101L-35 117L-42 120L-35 93Z')+oval(trim,seam,-29,94,7,6);
+        break;
+      case 'turtleneck':
+        base = line(edge,2,'M-56 121Q0 126 56 121')+
+          Array.from({length:17},(_,i)=>line(edge,1.3,`M${i*6-48} 124v10`)).join('');
+        front = shape(P.top,edge,'M-22 0Q0 7 22 0L26 15Q0 26 -26 15Z')+
+          line(edge,1.5,'M-17 7V15M-9 9V17M0 9V18M9 9V17M17 7V15');
+        break;
+      case 'safari':
+        base = tape(91,10,edge);
+        front = pair(shape(P.top,edge,'M15 -4L29 6L19 26L0 10Z')+
+          line(edge,2,'M11 39H38V68Q24 74 11 68ZM11 44L24 51L38 44')+oval(trim,edge,24,54,2,2))+
+          line(edge,2,'M0 12V133')+buttons([29,52,75,115])+shape(trim,seam,'M-10 90H10V102H-10Z');
+        break;
+    }
+    if (back) return P.front === 'overalls' ? base + pair(line(P.top,12,'M25 1L-8 67')) + tape(62,80,P.top) : base;
+    return base+(front ? `<g transform="translate(${x} 0)">${front}</g>` : '');
+  }
+
   // `turn` slides the front of the clothing toward the side the character faces. Since 2026-12-10 the body turns with
   // the head, not only the head on a front-on body: the front slides further, the side of the torso that swings into
   // view is shaded, and `figure` draws the torso and arms narrower (TURN_SQUASH), as shoulders seen at an angle are.
   function body(turn = 0, plain = false) {
     const x = turn*26, half = 15-Math.abs(turn)*5, w = P.waist, p = P.paunch ?? 0, clip = `body${serial++}`;
     const outline = `M-34 0C${-w} 3 ${-w-4-p} ${30+p*5} ${-w-p*.4} 130Q0 ${137+p*.6} ${w+p*.4} 130C${w+4+p} ${30+p*5} ${w} 3 34 0Q0 9 -34 0Z`;
-    let inside = '';
+    let inside = garment(turn, x, false);
     if (P.front === 'open') inside = shape(P.inner, P.innerShade, `M${x-half} -4Q${x} 16 ${x+half} -4L${x+half+6} 142H${x-half-6}Z`)+
       (P.mark ? `<path fill="${P.mark}" d="M${x+1} 54h9v5h-9zM${x-7} 60h9v5h-9zM${x-15} 66h9v5h-9z"/>` : '');
     if (P.front === 'shirt') {
@@ -566,12 +697,13 @@ export function kit(P, { allowWinks = false } = {}) {
     // The flank: a soft shade down the side they are turning away from.
     if (!plain && Math.abs(turn) > .08) { const side = turn > 0 ? -1 : 1, deep = Math.abs(turn)*30;
       inside += `<path fill="${C.ink}" opacity=".13" d="M${side*80} -10H${side*(w+6-deep)}Q${side*(w-2-deep)} 70 ${side*(w+4-deep)} 146H${side*80}Z"/>`; }
-    if (plain) inside = '';
+    if (plain) inside = garment(turn, 0, true);
     else if (P.front === 'hoodie') inside = shape(P.top, P.topShade, `M${x-22} 94Q${x} 86 ${x+22} 94L${x+27} 124H${x-27}Z`)+line('#f6f1fb', 2.4, `M${x-6} 6V32M${x+6} 6V27`);
     return shape(P.top, P.topShade, outline)+`<clipPath id="${clip}"><path d="${outline}"/></clipPath><g clip-path="url(#${clip})">${inside}</g>`;
   }
   const neck = orb ? `<ellipse cx="0" cy="-4" rx="21" ry="6" fill="${glow}" opacity=".75"/>` : shape(P.skin, P.skinShade, 'M-12 -12V8Q0 14 12 8V-12Z');
-  const hood = P.front === 'hoodie' ? `<ellipse cx="0" cy="5" rx="33" ry="15" fill="${P.topShade}"/>` : '';
+  const hood = P.front === 'turtleneck' ? shape(P.top,P.topShade,'M-17 -12H17L21 12H-21Z') :
+    P.front === 'hoodie' ? `<ellipse cx="0" cy="5" rx="33" ry="15" fill="${P.topShade}"/>` : '';
   // Cloth at the neck (2026-11-26): the fall of a headscarf over the shoulders, or a scarf with one end hanging.
   const hatTone = P.hatColour ?? '#4a5a6a', hatDark = P.hatShade ?? '#3a4855';
   const wrap = (scarfed ? `<ellipse cx="0" cy="7" rx="37" ry="19" fill="${hatTone}" stroke="${hatDark}" stroke-width="${EDGE}"/>` : '')+
@@ -584,7 +716,7 @@ export function kit(P, { allowWinks = false } = {}) {
   const cloth = P.bottom === 'dress' ? [P.top, P.topShade] : [P.legs, P.legsShade], hemY = 158+(P.hem ?? .35)*104;
   const skirt = turn => { const w = P.waist-3, flare = 5+(P.hem ?? .35)*9;
     return shape(cloth[0], cloth[1], `M${-w} 116H${w}L${w+flare+turn*3} ${hemY}Q${turn*4} ${hemY+7} ${-w-flare+turn*3} ${hemY}Z`); };
-  const tail = turn => { if (!P.long) return ''; const w = P.waist+1, end = 132+P.long*122, x = turn*26, open = P.front === 'open';
+  const tail = turn => { const length = P.long ?? (P.front === 'kurta' ? .42 : 0); if (!length) return ''; const w = P.waist+1, end = 132+length*122, x = turn*26, open = P.front === 'open';
     return open ? shape(P.top, P.topShade, `M${-w} 118H${x-9}L${x-13} ${end}Q${(x-13-w)/2-3} ${end+5} ${-w-5} ${end}Z`)+shape(P.top, P.topShade, `M${w} 118H${x+9}L${x+13} ${end}Q${(x+13+w)/2+3} ${end+5} ${w+5} ${end}Z`)
       : shape(P.top, P.topShade, `M${-w} 118H${w}L${w+5} ${end}Q0 ${end+6} ${-w-5} ${end}Z`)+line(P.topShade, 1.6, `M${-w+9} ${end-26}V${end+1}M${w-9} ${end-26}V${end+1}`); };
   const phones = P.headphones ? line('#33333b', 7, 'M-25 3Q0 30 25 3')+oval('#44444f', '#2a2a31', -27, 4, 8, 12)+oval('#44444f', '#2a2a31', 27, 4, 8, 12) : '';
@@ -663,8 +795,9 @@ export function kit(P, { allowWinks = false } = {}) {
     const hair = style.bald ? '' : `<clipPath id="${id}"><path d="${egg}" transform="translate(0 ${CY}) scale(1.05) translate(0 ${-CY})"/></clipPath>`+
       `<g clip-path="url(#${id})"><ellipse cx="0" cy="${CY-20}" rx="${R+8}" ry="${RY*.92}" fill="${P.hair}"/></g>`;
     return `${hood}${neck}${body(0, true)}<g transform="translate(0 -2) scale(${HS})">`+
-      (style.bald ? '' : `${long}${bun}<ellipse cx="0" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>`)+
-      oval(P.skin, P.skinShade, -R, CY+7, 8.5, 12)+oval(P.skin, P.skinShade, R, CY+7, 8.5, 12)+shape(P.skin, P.skinShade, egg)+hair+`</g>`;
+      (style.bald ? '' : `${hairOutline(0)}${long}${bun}<ellipse cx="0" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>`)+
+      oval(P.skin, P.skinShade, -R, CY+7, 8.5, 12)+oval(P.skin, P.skinShade, R, CY+7, 8.5, 12)+shape(P.skin, P.skinShade, egg)+hair+
+      (style.low ? oval(P.hair,P.strand ?? P.hair,0,CY+36,24,21) : '')+`</g>`;
   }
   // A whole standing figure for the line-up on the cast sheet.
   function standing(turn, look = 'neutral', mouth = 'X') {

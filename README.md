@@ -12,14 +12,14 @@ Ask your coding agent for any of these and it follows the skill:
 - "I have an idea: a barista who refuses to admit the oat milk ran out. Thirty seconds." You get a script to comment on before anything is drawn.
 - "Here is my script. Direct it." Your words are kept, and the set, tone, pace, shots and pauses are filled in.
 - "Put captions on it, the big word-by-word kind." You get the same video with the words on screen, and a subtitle file beside it.
-- "Show me some ready-made characters." You get a line-up of 26 starters to pick from and change.
+- "Show me some ready-made characters." You get a line-up of 36 starters to pick from and change.
 - "Four people on a Zoom stand-up." You get square video-call tiles, with everyone facing their own camera.
 
 The preview above was rendered from [examples/sketches/tea.json](examples/sketches/tea.json). It is a silent GIF; the rendered video has speech.
 
 ## What a character is
 
-Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 26 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 26 ready-made characters.
+Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 26 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 36 ready-made characters.
 
 ```json
 {
@@ -36,6 +36,17 @@ Each character has one small JSON file. It describes their hair, accessories, he
 ```
 
 ![Mira's character sheet](examples/characters/mira.sheet.png)
+
+## Choosing hair and clothes
+
+There are **32 hairstyles** and **14 tops**. Try the same hairstyle on a different outfit by changing `style` and `front` independently. Asha wears a kurta with a low bun. Nia pairs a high puff with a blazer. See the [character reference](references/character.md) for all the names, colours and sleeve lengths.
+
+```sh
+node scripts/sketch.mjs starters
+node scripts/sketch.mjs starters asha nia
+node scripts/sketch.mjs options hair nia
+node scripts/sketch.mjs options clothes nia
+```
 
 ## What a sketch is
 
@@ -227,7 +238,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `scripts/captions.mjs` | The caption styles and the subtitle file |
 | `scripts/install-openvoice.sh`, `scripts/openvoice_tts.py` | The optional free local voice: its installer and the script that speaks |
 | `scripts/install-rhubarb.sh` | Installs Rhubarb Lip Sync, for mouths that match the sounds |
-| `starter-cast.json` | The 26 ready-made characters |
+| `starter-cast.json` | The 36 ready-made characters |
 | `.env.example` | A template for your paid-voice keys; copy it to `.env.local` and fill it in |
 | `scripts/sketch.test.mjs` | Tests. Run them with `node --test scripts/sketch.test.mjs` |
 | `version.json` | Which snapshot this is |
