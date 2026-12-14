@@ -44,7 +44,7 @@ a paid voice would be sent 124 characters: about 124 ElevenLabs credits ($0.02 a
 - Lines of 15 words or fewer. Say them aloud in your head; cut any word that can go.
 - Put the word that matters last in its line: "This is coffee", not "Coffee is what this is".
 - A list is funnier as three items that get shorter each time. This was used in the sitcom script and has not been reviewed by a viewer.
-- The characters can walk in and out, gesture, hold any of twenty-one things and share a handshake or a high five, but they cannot pick things up, sit down mid-scene or touch otherwise (see Limits in `SKILL.md`). Write jokes that live in words, faces and those moves.
+- The characters can walk in, out or across a shot, gesture, hold any of twenty-one things and share a handshake or a high five, but they cannot pick things up, sit down mid-scene or touch otherwise (see Limits in `SKILL.md`). Write jokes that live in words, faces and those moves.
 
 ### Word budget
 
@@ -74,7 +74,9 @@ Fill in everything else, and say what you chose:
 | `pace` | `quick`, `normal` or `slow`. Sets the silence after each line and at the end of each shot where you write none. |
 | Shots | Start `wide`. Cut closer when something changes. See "Directing well" in [sketch.md](sketch.md). |
 | `face`, `pose`, `do` | One per line, from the vocabulary in [sketch.md](sketch.md). A stage direction in the script ("sighs", "to herself") becomes the nearest face, pose or look. Choose the smaller face when two would fit: "pauses, looks up" is `skeptical` with `look: up`, not `surprised`. |
-| A direction the tool cannot do | "Camera slides over", "walks in", "hands her the phone". Tell the user before building what they get instead: a hard cut, a slow push in, a held prop. |
+| Delivery and movement | Use the smallest [movement](sketch.md#timed-movements) that makes the change of thought clear. A sigh can be `exhale`. A distracted look can be `reconsider`. A plea can hold `beg` without a second accent. Give the hands a reason to come down when the line changes. |
+| A crossing | Start a [walk](sketch.md#walking-in-and-out) early enough that the speaker clears the listener before the important word. Check the next shot's mark. |
+| A direction the tool cannot do | "Camera slides over", "walks toward the camera", "hands her the phone". Tell the user before building what they get instead: a hard cut, a slow push in, a held prop. |
 | `pause` | Write one only where the default is wrong. See below. |
 | Silent shots | Add a `close` on the listener after the punchline, `hold` about 1.2. |
 | `captions` | Leave on `auto` unless the user asked for captions. For a clip meant for a phone feed, suggest `pop`. |

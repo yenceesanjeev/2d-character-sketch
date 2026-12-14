@@ -12,14 +12,14 @@ Ask your coding agent for any of these and it follows the skill:
 - "I have an idea: a barista who refuses to admit the oat milk ran out. Thirty seconds." You get a script to comment on before anything is drawn.
 - "Here is my script. Direct it." Your words are kept, and the set, tone, pace, shots and pauses are filled in.
 - "Put captions on it, the big word-by-word kind." You get the same video with the words on screen, and a subtitle file beside it.
-- "Show me some ready-made characters." You get a line-up of twelve starters to pick from and change.
+- "Show me some ready-made characters." You get a line-up of 26 starters to pick from and change.
 - "Four people on a Zoom stand-up." You get square video-call tiles, with everyone facing their own camera.
 
 The preview above was rendered from [examples/sketches/tea.json](examples/sketches/tea.json). It is a silent GIF; the rendered video has speech.
 
 ## What a character is
 
-A character is one small JSON file of colours and choices: 22 hair styles, beards, a moustache, a beanie or a cap, glasses, height, and the colours of skin, hair and clothes. Eyes, mouths, hands, 24 expressions, the poses, 24 stock gestures and 31 stock reactions are shared by every character, so a new one can act straight away. Twelve ready-made starters ship with the skill (`node scripts/sketch.mjs starters`), designed so no two share a hair shape or a top colour.
+Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 26 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 26 ready-made characters.
 
 ```json
 {
@@ -62,13 +62,23 @@ Every render also writes a contact sheet, one picture per line, which the agent 
 A sketch can also:
 
 - move between rooms as **scenes** in one file, with **title cards** such as "Three days later";
-- use any of **twelve rooms**: `plain`, `home`, `park`, `office`, `table`, `conference`, `terrace`, `kitchen`, `reception`, `cafe`, `corridor` and `call`, or an SVG backdrop of your own;
+- choose from **39 rooms**, including a home, park, office, café and video call, or use your own SVG backdrop
 - seat people on a sofa or a bench, walk them into and out of frame, and have two of them **high-five, shake hands, bump fists or hand something over**;
-- put one of **21 things** in someone's hand, from a mug or a microphone to a trophy;
+- put a prop in someone's hand, from a mug or a microphone to a trophy;
 - play a **stock gesture** on a chosen word (air quotes, counting on fingers, a facepalm) or a **stock reaction** that ends by itself (a single wink, an eye-roll, a slow double take);
 - mix in **sound effects and music** from files, including twelve plain free sounds the tool makes (`sounds`).
 
 ![Contact sheet for the example sketch](examples/out/tea/contact-sheet.png)
+
+## Directing a performance
+
+Pick one action that carries the line. In this example Mira crosses her hands over her chest and lifts them slightly on the second plea.
+
+```json
+{ "who": "mira", "say": "Please. Just one minute. Please!", "pose": "beg", "motion": { "name": "palm-lift", "on": "Please!" } }
+```
+
+The word gives an approximate time. Use `at` for an exact offset in seconds. A [timed movement](references/sketch.md#timed-movements) defaults to subtle and settles back into the pose. A [walk](references/sketch.md#walking-in-and-out) carries the new position into the next shot. The `finger-snap` gesture can play a supplied sound on the release frame.
 
 ## Preparing the script
 
@@ -212,7 +222,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `scripts/captions.mjs` | The caption styles and the subtitle file |
 | `scripts/install-openvoice.sh`, `scripts/openvoice_tts.py` | The optional free local voice: its installer and the script that speaks |
 | `scripts/install-rhubarb.sh` | Installs Rhubarb Lip Sync, for mouths that match the sounds |
-| `starter-cast.json` | The twelve ready-made characters |
+| `starter-cast.json` | The 26 ready-made characters |
 | `.env.example` | A template for your paid-voice keys; copy it to `.env.local` and fill it in |
 | `scripts/sketch.test.mjs` | Tests. Run them with `node --test scripts/sketch.test.mjs` |
 | `version.json` | Which snapshot this is |

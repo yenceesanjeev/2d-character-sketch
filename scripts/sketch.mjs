@@ -13,6 +13,7 @@
 //   node sketch.mjs starters [id ...|all]           list the ready-made characters and picture them, or copy some into characters/
 //   node sketch.mjs options hair|face|props [id]        every hair style, or every thing to hold, on one character -> characters/options-<kind>-<id>.png
 //   node sketch.mjs options rooms                  every room, with two of the folder's characters in it -> characters/options-rooms.png
+//   node sketch.mjs options things [id]            every thing that can be placed in a room, beside one character -> characters/options-things-<id>.png
 //   node sketch.mjs reactions <id> [name|group ...] a reel of the stock reactions on one character -> out/reactions-<id>/sketch.mp4,
 //                                                  a strip per reaction on the contact sheet, and reactions.json
 //   node sketch.mjs gestures <id> [name|group ...]  the same for the stock gestures made while talking
@@ -36,12 +37,14 @@ import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/pro
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FPS, W, H, bodies, createCast, createScene, expressions, hairStyles, poseOf, props, table } from './cutout-draw.mjs';
-import { builtIn } from './cutout-sets.mjs';
+import { FPS, W, H, bodies, createCast as makeCast, createScene, expressions, hairStyles, hanging, motions, motionStrengths, poseOf, props, table, walkCue } from './cutout-draw.mjs';
+import { builtIn, lights, placeNotes, things, weathers } from './cutout-sets.mjs';
 import { CAPTION_STYLES, captionCues, captionSetting, captionSvg, srt } from './captions.mjs';
 
+// The standalone sketch still has an explicitly directed one-wink routine.
+const createCast = specs => makeCast(specs, { allowWinks: true });
 const HERE = dirname(fileURLToPath(import.meta.url));
-const VERSION = '0.16.0';
+const VERSION = '0.18.0';
 const sha = (input) => createHash('sha256').update(input).digest('hex');
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -74,7 +77,10 @@ const png = (svg) => run('rsvg-convert', ['-f', 'png'], svg);
 const HEX = /^#[0-9a-f]{6}$/i;
 const tone = (hex, by) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * by))).toString(16).padStart(2, '0')).join('');
 const COLOURS = { skin: '#d0976a', hair: '#2b2024', top: '#6d7c8b', inner: '#f1f2ee', legs: '#4a4f5c', shoe: '#3a332f' };
-const FRONTS = ['tee', 'shirt', 'open', 'hoodie'], GLASSES = ['rimless', 'thick', 'steel'], PROPS = Object.keys(props), BEARDS = ['full', 'goatee', 'stubble'], HATS = ['beanie', 'cap'];
+const FRONTS = ['tee', 'shirt', 'open', 'hoodie'], GLASSES = ['rimless', 'thick', 'steel', 'round', 'shades', 'ar'], PROPS = Object.keys(props), BEARDS = ['full', 'goatee', 'stubble'],
+  HATS = ['beanie', 'cap', 'turban', 'headscarf', 'hardhat', 'chef', 'sunhat', 'headband', 'party'], BOTTOMS = ['trousers', 'shorts', 'skirt', 'dress'], AGES = ['child', 'teen', 'adult', 'elder'], KINDS = ['person', 'robot', 'screen', 'visor', 'orb'];
+// Hats that look wrong in the default slate: a hard hat is yellow and a chef's hat white unless the file says otherwise.
+const HAT_COLOURS = { hardhat: '#f0c230', chef: '#f7f4ec', sunhat: '#e3cf9c', party: '#d9415f', headband: '#d9415f' };
 
 // Check a character file and fill in everything it leaves out, so a file can be as short as an id and
 // a few colours. Each "…Shade" edge colour defaults to a darker tone of its fill.
@@ -89,7 +95,7 @@ function character(raw, file) {
     if (!HEX.test(spec[key])) bad(`${key} "${spec[key]}" must be a colour like #7d8449`);
     else spec[key + 'Shade'] ??= tone(spec[key], 0.8);
   }
-  for (const key of ['skinShade', 'topShade', 'innerShade', 'legsShade', 'shoeShade', 'strand', 'mark', 'temple', 'hatColour', 'hatShade'])
+  for (const key of ['skinShade', 'topShade', 'innerShade', 'legsShade', 'shoeShade', 'strand', 'mark', 'temple', 'hatColour', 'hatShade', 'tie', 'scarf', 'scarfShade', 'vest', 'vestShade', 'apron', 'apronShade', 'stripes', 'necklace', 'earrings', 'bindi', 'tights', 'accent', 'glow', 'plate', 'halo', 'core'])
     if (spec[key] !== undefined && !HEX.test(spec[key])) bad(`${key} "${spec[key]}" must be a colour like #7d8449`);
   if (HEX.test(spec.hair)) spec.strand ??= tone(spec.hair, 1.5);
   spec.style ??= 'short';
@@ -99,9 +105,16 @@ function character(raw, file) {
   if (spec.glasses && !GLASSES.includes(spec.glasses)) bad(`glasses "${spec.glasses}" must be one of: ${GLASSES.join(', ')}`);
   if (spec.beard !== undefined && !BEARDS.includes(spec.beard)) bad(`beard "${spec.beard}" must be one of: ${BEARDS.join(', ')}`);
   if (spec.hat !== undefined && !HATS.includes(spec.hat)) bad(`hat "${spec.hat}" must be one of: ${HATS.join(', ')}`);
-  if (spec.hat && HEX.test(spec.hatColour ?? '#4a5a6a')) { spec.hatColour ??= '#4a5a6a'; spec.hatShade ??= tone(spec.hatColour, 0.78); }
-  spec.height ??= 1;
-  if (!(spec.height >= 0.8 && spec.height <= 1.2)) bad('height must be between 0.8 (short) and 1.2 (tall); 1 is average');
+  if (spec.hat && HEX.test(spec.hatColour ?? '#4a5a6a')) { spec.hatColour ??= HAT_COLOURS[spec.hat] ?? '#4a5a6a'; spec.hatShade ??= tone(spec.hatColour, 0.78); }
+  for (const key of ['vest', 'apron', 'scarf']) if (HEX.test(spec[key] ?? '')) spec[key + 'Shade'] ??= tone(spec[key], 0.8);
+  if (spec.bottom !== undefined && !BOTTOMS.includes(spec.bottom)) bad(`bottom "${spec.bottom}" must be one of: ${BOTTOMS.join(', ')}`);
+  if (spec.hem !== undefined && !(spec.hem >= 0 && spec.hem <= 1)) bad('hem must be between 0 (a short skirt) and 1 (to the ankle)');
+  if (spec.long !== undefined && !(spec.long >= 0 && spec.long <= 1)) bad('long must be between 0 (the top ends at the hip) and 1 (it reaches the ankle)');
+  if (spec.age !== undefined && !AGES.includes(spec.age)) bad(`age "${spec.age}" must be one of: ${AGES.join(', ')}`);
+  if (spec.kind !== undefined && !KINDS.includes(spec.kind)) bad(`kind "${spec.kind}" must be one of: ${KINDS.join(', ')}`);
+  if (spec.headScale !== undefined && !(spec.headScale >= 0.8 && spec.headScale <= 1.4)) bad('headScale must be between 0.8 and 1.4; 1 is an adult');
+  spec.height ??= { child: 0.66, teen: 0.9, elder: 0.95 }[spec.age] ?? 1;
+  if (!(spec.height >= 0.55 && spec.height <= 1.25)) bad('height must be between 0.55 (a small child) and 1.25 (very tall); 1 is an average adult');
   spec.head ??= [49, 60];
   if (!Array.isArray(spec.head) || spec.head.length !== 2 || spec.head.some((n) => !(n >= 40 && n <= 70))) bad('head must be [half-width, half-height], each between 40 and 70');
   spec.sleeve ??= 0.92;
@@ -147,12 +160,13 @@ function sheetSvg(spec, kit) {
     const x = 96 + (i % 12) * 128, y = 700 + Math.floor(i / 12) * 132;
     out += at(x, y, 0.62, kit.head({ turn: 0.5, look: name, mouth: expressions[name].mouth })) + label(x, y + 36, name, 12.5);
   });
-  out += label(40, 906, 'Poses (standing; "type" is for a seated character)', 17, 700, 'start');
+  const more = (Math.ceil(names.length / 12) - 2) * 132;   // the sheet grows by a row for every twelve expressions past 24
+  out += label(40, 906 + more, 'Poses (standing; "type" is for a seated character)', 17, 700, 'start');
   poses.forEach((name, i) => {
-    const pose = poseOf(name, true), x = 70 + (i % 13) * 116, y = 1040 + Math.floor(i / 13) * 240;
+    const pose = poseOf(name, true), x = 70 + (i % 13) * 116, y = 1040 + more + Math.floor(i / 13) * 240;
     out += at(x, y, 0.5, kit.figure({ ...pose, over: pose.front, standing: true, turn: 0.3, look: 'neutral', mouth: 'X' })) + label(x, y + 152, name, 12.5);
   });
-  const tall = 1250 + (Math.ceil(poses.length / 13) - 1) * 240;
+  const tall = 1250 + more + (Math.ceil(poses.length / 13) - 1) * 240;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="${tall}" viewBox="0 0 1600 ${tall}">${out.replace('<rect width="1600" height="1250"', `<rect width="1600" height="${tall}"`)}</svg>`;
 }
 // Every choice for one part, drawn on one character, so a person can pick by looking: each hair style from the
@@ -160,12 +174,13 @@ function sheetSvg(spec, kit) {
 const PARTS = {
   hair: { names: () => Object.keys(hairStyles), with: (spec, name) => ({ ...spec, style: name }) },
   props: { names: () => Object.keys(props) },
-  face: { names: () => ['none', 'moustache', 'goatee', 'goatee + moustache', 'full', 'stubble', 'beanie', 'cap', 'cap + full'],
-    with: (spec, name) => ({ ...spec, beard: BEARDS.find((kind) => name.includes(kind)), moustache: name.includes('moustache'), hat: HATS.find((kind) => name.includes(kind)), hatColour: spec.hatColour ?? '#4a5a6a', hatShade: spec.hatShade ?? '#3a4855' }) },
+  things: { names: () => Object.keys(things) },
+  face: { names: () => ['none', 'moustache', 'goatee', 'goatee + moustache', 'full', 'stubble', 'beanie', 'cap', 'cap + full', ...HATS.slice(2)],
+    with: (spec, name) => ({ ...spec, beard: BEARDS.find((kind) => name.includes(kind)), moustache: name.includes('moustache'), hat: HATS.find((kind) => name.includes(kind)), hatColour: spec.hatColour ?? HAT_COLOURS[HATS.find((kind) => name.includes(kind))] ?? '#4a5a6a', hatShade: spec.hatShade ?? tone(HAT_COLOURS[HATS.find((kind) => name.includes(kind))] ?? '#4a5a6a', 0.78) }) },
 };
 function propsSvg(spec) {
   const names = Object.keys(props), columns = 7, rows = Math.ceil(names.length / columns), width = 40 + columns * 220, height = 130 + rows * 250, kit = createCast({ one: spec }).one;
-  const tiles = names.map((name, i) => at(140 + (i % columns) * 220, 220 + Math.floor(i / columns) * 250, 0.9, `<svg x="-130" y="-150" width="240" height="230" viewBox="-130 -150 240 230">${kit.figure({ ...poseOf(name === 'mic' ? 'micup' : 'carry', true), over: name === 'mic', prop: name, standing: true, turn: 0.3, look: 'neutral', mouth: 'X' })}</svg>`) +
+  const tiles = names.map((name, i) => at(140 + (i % columns) * 220, 220 + Math.floor(i / columns) * 250, 0.9, `<svg x="-130" y="-150" width="240" height="230" viewBox="${hanging.has(name) ? '-190 -150 380 364' : '-130 -150 240 230'}">${kit.figure({ ...poseOf(name === 'mic' ? 'micup' : hanging.has(name) ? 'rest' : 'carry', true), over: name === 'mic', prop: name, standing: true, turn: 0.3, look: 'neutral', mouth: 'X' })}</svg>`) +
     label(140 + (i % columns) * 220, 220 + Math.floor(i / columns) * 250 + 100, name, 15, 700)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f7f1e6"/>` +
     label(40, 46, `${names.length} things to hold, on ${spec.name}`, 22, 700, 'start') + tiles + `</svg>`;
@@ -182,8 +197,18 @@ function roomsSvg(specs) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f7f1e6"/>` +
     label(40, 44, `${names.length} rooms`, 22, 700, 'start') + tiles + `</svg>`;
 }
+// Every placeable thing, each beside the same character for size.
+function thingsSvg(spec) {
+  const names = THINGS, columns = 6, rows = Math.ceil(names.length / columns), width = 40 + columns * 300, height = 80 + rows * 280, kit = createCast({ one: spec }).one;
+  const tiles = names.map((name, i) => { const x = 40 + (i % columns) * 300, y = 70 + Math.floor(i / columns) * 280, thing = things[name], wall = thing.at !== undefined;
+    return `<svg x="${x}" y="${y}" width="280" height="230" viewBox="170 ${wall ? -30 : 60} 580 476"><rect x="-200" y="-200" width="1400" height="604" fill="#e6dfd0"/><rect x="-200" y="404" width="1400" height="400" fill="#cfc6b3"/>` +
+      (thing.front ? '' : `<g transform="translate(560 ${thing.at ?? 404})">${thing.draw()}</g>`) + `<g transform="translate(330 252) scale(0.8)">${kit.standing(0.3, 'neutral', 'X')}</g>` + (thing.front ? `<g transform="translate(560 506)">${thing.draw()}</g>` : '') + `</svg>` +
+      label(x, y + 250, `${name}${thing.front ? '  ·  in front of people' : wall ? '  ·  on the wall' : ''}`, 14, 700, 'start') + label(x, y + 267, thing.note, 12, 400, 'start'); }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f7f1e6"/>` + label(40, 44, `${names.length} things to place in a room, beside ${spec.name}`, 22, 700, 'start') + tiles + `</svg>`;
+}
 function optionsSvg(kind, spec) {
   if (kind === 'props') return propsSvg(spec);
+  if (kind === 'things') return thingsSvg(spec);
   const names = PARTS[kind].names(), columns = 5, rows = Math.ceil(names.length / columns), width = 40 + columns * 372, height = 90 + rows * 226;
   const tiles = names.map((name, i) => {
     const x = 40 + (i % columns) * 372, y = 86 + Math.floor(i / columns) * 226, kit = createCast({ one: PARTS[kind].with(spec, name) }).one;
@@ -221,81 +246,7 @@ async function sheets(workspace, only) {
 // Extra rooms for standing sketches, in the same 960 x 540 units and the same rules as the built-in
 // ones: flat fills, quieter than the people, and nothing busy in the band where heads sit (y 110-260).
 const box = (x, y, w, h, fill, rx = 0, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"${more}/>`;
-const rooms = {
-  plain: () => ({ back: box(-600, -400, 2200, 1500, '#e6dfd0') + box(-600, 404, 2200, 700, '#cfc6b3') + box(-600, 404, 2200, 5, '#bdb39f'), front: '' }),
-  home: () => ({
-    back: box(-600, -400, 2200, 1500, '#e8dcc8') + box(-600, 404, 2200, 700, '#c2a985') + box(-600, 396, 2200, 9, '#d9ccb5') +
-      // A window and two small pictures, all above the heads.
-      box(388, 18, 184, 78, '#c9b596', 4) + box(395, 25, 170, 64, '#dfeae6') + `<path fill="#eef5f1" d="M395 25H470L420 89H395Z"/>` + box(477, 25, 6, 64, '#c9b596') +
-      box(140, 30, 70, 54, '#c9b596', 3) + box(147, 37, 56, 40, '#d9c9a8') + box(752, 30, 70, 54, '#c9b596', 3) + box(759, 37, 56, 40, '#c7d3c2') +
-      // A sofa and a side table, below chin height. The seat is at sitting height: its top is where a sitter's lap is.
-      box(262, 290, 436, 150, '#a5b3a6', 26, ' stroke="#8b9a8c" stroke-width="1.8"') + box(226, 336, 52, 108, '#aebbae', 20, ' stroke="#8b9a8c" stroke-width="1.8"') + box(682, 336, 52, 108, '#aebbae', 20, ' stroke="#8b9a8c" stroke-width="1.8"') +
-      box(268, 368, 424, 76, '#b3c0b3', 16, ' stroke="#8b9a8c" stroke-width="1.8"') +
-      box(-20, 330, 96, 10, '#b89a72', 3) + box(-10, 340, 10, 76, '#a3855f') + box(56, 340, 10, 76, '#a3855f') +
-      `<path fill="#e9d9a8" d="M10 296H46L54 330H2Z"/>` + box(880, 300, 60, 116, '#b89a72', 4, ' stroke="#a3855f" stroke-width="1.8"') +
-      `<path fill="#a9795a" d="M894 276H926L922 300H898Z"/><path fill="none" stroke="#7e9a6c" stroke-width="6" stroke-linecap="round" d="M910 276Q902 248 886 240M910 276Q912 242 928 232M910 276Q922 256 940 258"/>` +
-      `<ellipse cx="480" cy="470" rx="330" ry="46" fill="#d3bf9f"/>`,
-    front: '',
-  }),
-  park: () => ({
-    back: box(-600, -400, 2200, 1500, '#d6e6ea') + `<ellipse cx="170" cy="62" rx="70" ry="16" fill="#eaf2f3"/><ellipse cx="230" cy="52" rx="46" ry="14" fill="#eaf2f3"/><ellipse cx="720" cy="40" rx="80" ry="15" fill="#eaf2f3"/>` +
-      `<path fill="#b9cfb4" d="M-600 330Q-200 270 200 318T960 300T1600 326V420H-600Z"/>` + box(-600, 380, 2200, 800, '#bdd0a3') + box(-600, 380, 2200, 6, '#adc294') +
-      `<path fill="#dccfb2" d="M-600 452H1600V500H-600Z"/>` +
-      // A tree at each edge, clear of where people stand, and a bench between them, below chin height.
-      box(-28, 150, 26, 240, '#9a8266') + `<ellipse cx="-16" cy="96" rx="92" ry="84" fill="#9bb588"/>` + box(968, 170, 24, 220, '#9a8266') + `<ellipse cx="982" cy="120" rx="80" ry="74" fill="#a6bd92"/>` +
-      box(352, 372, 12, 74, '#8e7758') + box(596, 372, 12, 74, '#8e7758') + box(340, 306, 280, 13, '#b89a72', 3) + box(340, 328, 280, 13, '#b89a72', 3) + box(332, 366, 296, 15, '#c2a47b', 4),
-    front: '',
-  }),
-  // Work places, added 2026-11-12. Each keeps the band where heads sit (y 110 to 260) plain, puts its detail above the
-  // heads, below the chins or at the edges, and has its floor line near y 400.
-  conference: () => ({   // a talk on a stage: a screen above, banners at the sides, the audience's heads along the bottom
-    back: box(-600, -400, 2200, 1500, '#dcd8e6') + box(300, 14, 360, 86, '#c3bdd6', 6) + box(308, 22, 344, 70, '#eceaf4', 3) +
-      `<path stroke="#b7b0cf" stroke-width="5" stroke-linecap="round" d="M336 44H520M336 60H470M336 76H560"/>` +
-      box(16, 120, 70, 284, '#b9b0d0', 4) + box(24, 132, 54, 40, '#cfc8e2', 3) + box(874, 120, 70, 284, '#b9b0d0', 4) + box(882, 132, 54, 40, '#cfc8e2', 3) +
-      box(-600, 396, 2200, 800, '#b7a88f') + box(-600, 396, 2200, 8, '#cdbfa6') + box(-600, 470, 2200, 12, '#a39378'),
-    front: [60, 190, 330, 470, 610, 750, 890].map((x, i) => `<ellipse cx="${x}" cy="${548 - (i % 2) * 6}" rx="46" ry="42" fill="#8f8a9c"/>`).join(''),
-  }),
-  terrace: () => ({   // an office roof terrace: sky, a pale skyline below chin height, a glass rail, decking and planters
-    back: box(-600, -400, 2200, 1500, '#d3e5ee') + `<ellipse cx="760" cy="56" rx="90" ry="17" fill="#e8f1f4"/><ellipse cx="200" cy="74" rx="70" ry="14" fill="#e8f1f4"/><circle cx="880" cy="60" r="26" fill="#f4ecc8"/>` +
-      [[-20, 300, 90], [90, 282, 70], [180, 310, 110], [320, 290, 60], [400, 305, 120], [550, 284, 80], [650, 300, 100], [770, 288, 70], [860, 306, 120]].map(([x, y, w]) => box(x, y, w, 110, '#c2d3db')).join('') +
-      box(-600, 396, 2200, 800, '#cdbfa6') + [420, 446, 474, 504].map((y) => box(-600, y, 2200, 2, '#b9aa90')).join('') +
-      box(-600, 332, 2200, 6, '#9fb0b6') + [60, 250, 440, 630, 820].map((x) => box(x, 332, 6, 66, '#9fb0b6')).join('') + box(-600, 338, 2200, 58, '#e3eef1', 0, ' fill-opacity=".45"') +
-      box(-10, 356, 84, 48, '#a98f6f', 4) + `<ellipse cx="32" cy="344" rx="46" ry="26" fill="#8fb07c"/>` + box(886, 356, 84, 48, '#a98f6f', 4) + `<ellipse cx="928" cy="344" rx="46" ry="26" fill="#9bb888"/>`,
-    front: '',
-  }),
-  kitchen: () => ({   // an office kitchen: cupboards above, a counter with a coffee machine below, a fridge at the edge
-    back: box(-600, -400, 2200, 1500, '#e8e3d6') + [40, 250, 460, 670].map((x) => box(x, 14, 200, 84, '#cfc7b4', 5, ' stroke="#b9b09b" stroke-width="1.8"') + box(x + 92, 50, 16, 5, '#a59c86', 2)).join('') +
-      box(-600, 396, 2200, 800, '#cfc8ba') + [0, 160, 320, 480, 640, 800].map((x) => box(x, 396, 2, 300, '#bdb5a6')).join('') +
-      box(0, 322, 780, 12, '#ddd6c8', 3) + box(10, 334, 760, 70, '#b7ae9b') + [200, 390, 580].map((x) => box(x, 340, 3, 58, '#a59c86')).join('') +
-      box(90, 276, 62, 46, '#55585f', 5) + box(100, 284, 42, 16, '#8c9197', 2) + box(112, 306, 18, 16, '#ece7db', 3) + box(600, 292, 34, 30, '#c9cdd0', 5) + box(612, 286, 10, 8, '#8c9197', 2) +
-      box(824, 140, 116, 264, '#d5d9db', 8, ' stroke="#b3b9bc" stroke-width="1.8"') + box(824, 232, 116, 3, '#b3b9bc') + box(834, 170, 6, 40, '#9aa1a5', 3) + box(834, 250, 6, 60, '#9aa1a5', 3),
-    front: '',
-  }),
-  reception: () => ({   // a lobby: a sign above, the front desk at one side, a plant at the other
-    back: box(-600, -400, 2200, 1500, '#e4dfd3') + box(-600, 96, 2200, 4, '#d4cebf') + `<circle cx="430" cy="52" r="20" fill="#7fa3a0"/>` + box(462, 38, 90, 10, '#9fb8b5', 4) + box(462, 56, 62, 8, '#bccbc8', 4) +
-      box(-600, 396, 2200, 800, '#c9c0af') + box(-600, 396, 2200, 6, '#d8d0c0') + `<ellipse cx="480" cy="472" rx="360" ry="40" fill="#bfb5a2"/>` +
-      box(-30, 312, 250, 14, '#c9b596', 4) + box(-20, 326, 230, 84, '#a98f6f', 3) + box(-20, 326, 230, 6, '#977f61') + box(40, 280, 44, 32, '#55585f', 4) + box(56, 312, 12, 4, '#3d4046') +
-      box(880, 330, 56, 74, '#b89a72', 5) + `<path fill="none" stroke="#7e9a6c" stroke-width="7" stroke-linecap="round" d="M908 330Q896 290 874 280M908 330Q910 286 932 270M908 330Q924 300 948 302"/>`,
-    front: '',
-  }),
-  cafe: () => ({   // a coffee shop: menu boards above, a counter with a pastry case, hanging lamps
-    back: box(-600, -400, 2200, 1500, '#ecdfcc') + [120, 400, 680].map((x) => box(x, 16, 200, 78, '#5d5248', 5) + `<path stroke="#c9bfae" stroke-width="3" stroke-linecap="round" d="M${x + 20} 38H${x + 150}M${x + 20} 54H${x + 110}M${x + 20} 70H${x + 170}"/>`).join('') +
-      [60, 360, 640, 900].map((x) => box(x, -20, 2, 60, '#8e7758') + `<path fill="#d9a441" d="M${x - 16} 54Q${x} 30 ${x + 18} 54Z"/>`).join('') +
-      box(-600, 396, 2200, 800, '#b99670') + [430, 462, 496].map((y) => box(-600, y, 2200, 2, '#a5835f')).join('') +
-      box(120, 320, 720, 12, '#8e7758', 3) + box(130, 332, 700, 72, '#a98f6f') + box(130, 332, 700, 6, '#977f61') +
-      box(560, 270, 200, 50, '#e6eef0', 6, ' fill-opacity=".8" stroke="#b3bdc0" stroke-width="1.8"') + `<circle cx="600" cy="302" r="10" fill="#d9a05a"/><circle cx="640" cy="302" r="10" fill="#c98a4a"/><circle cx="680" cy="302" r="10" fill="#e0b070"/><circle cx="720" cy="302" r="10" fill="#b5533c"/>` +
-      box(190, 270, 56, 50, '#55585f', 5) + box(200, 280, 36, 14, '#8c9197', 2),
-    front: '',
-  }),
-  corridor: () => ({   // an office corridor: a door at each side, a strip of carpet, lights above
-    back: box(-600, -400, 2200, 1500, '#e0dcd2') + [180, 480, 780].map((x) => box(x - 50, 10, 100, 10, '#f3f0e6', 5)).join('') + box(-600, 300, 2200, 4, '#d0cabd') +
-      box(-600, 396, 2200, 800, '#b8b2c2') + box(-600, 396, 2200, 8, '#cdc8d3') + box(-600, 440, 2200, 44, '#aaa3b7') +
-      [[36, '#c3b59d'], [820, '#c3b59d']].map(([x, fill]) => box(x, 130, 104, 270, fill, 3, ' stroke="#a59880" stroke-width="2"') + box(x + 14, 148, 76, 60, '#dfeae6', 2) + `<circle cx="${x + 88}" cy="278" r="5" fill="#8c9197"/>`).join('') +
-      box(440, 318, 80, 6, '#c9b596', 2) + box(456, 324, 6, 76, '#a98f6f') + box(498, 324, 6, 76, '#a98f6f') + box(462, 296, 36, 22, '#8fb07c', 8),
-    front: '',
-  }),
-};
-Object.assign(builtIn, rooms);
+// The nine rooms that used to be drawn here, and the places added on 2026-11-26, live in cutout-sets.mjs so Studio shares them.
 // "laptops": ["maya"] in a sketch or scene puts an open laptop, seen from behind its lid, on the table in
 // front of each person named. Only the `table` room has a table to put it on.
 let laptops = new Set();
@@ -328,12 +279,14 @@ builtIn.meeting = (seats) => {
   return { ...room, front: room.front + lids };
 };
 // The name a sketch uses -> the name the drawing code knows, and whether people sit.
-const SETS = { plain: ['plain', false], home: ['home', false], park: ['park', false], office: ['floor', false], table: ['meeting', true],
-  conference: ['conference', false], terrace: ['terrace', false], kitchen: ['kitchen', false], reception: ['reception', false], cafe: ['cafe', false], corridor: ['corridor', false], call: ['call', false] };
-const ROOM_NOTES = { plain: 'An empty wall and floor', home: 'A living room with a sofa to sit on', park: 'Grass, a path and a bench to sit on', office: 'An open office floor with desks', table: 'A glass-walled meeting room; everyone sits at the table',
-  conference: 'A talk on a stage, with a screen and an audience', terrace: 'An office roof terrace with a skyline', kitchen: 'An office kitchen with a coffee machine', reception: 'A lobby with a front desk', cafe: 'A coffee shop counter', corridor: 'An office corridor with doors', call: 'A video call: everyone in a square tile, looking at their own screen' };
+const OWN_ROOMS = { office: ['floor', false, 'An open office floor with desks'], table: ['meeting', true, 'A glass-walled meeting room; everyone sits at the table'], call: ['call', false, 'A video call: everyone in a square tile, looking at their own screen'] };
+const SETS = { ...Object.fromEntries(Object.keys(placeNotes).map((name) => [name, [name, false]])), ...Object.fromEntries(Object.entries(OWN_ROOMS).map(([name, [set, seated]]) => [name, [set, seated]])) };
+const ROOM_NOTES = { ...placeNotes, ...Object.fromEntries(Object.entries(OWN_ROOMS).map(([name, entry]) => [name, entry[2]])) };
+const LIGHTS = Object.keys(lights), THINGS = Object.keys(things);
 // Rooms with something to sit on: the middle of the seat and how far apart two sitters are. `"sit": true` on a cast entry uses it.
-const SEATING = { home: { middle: 480, gap: 230, most: 2, what: 'the sofa' }, park: { middle: 480, gap: 190, most: 2, what: 'the bench' } };
+const SEATING = { home: { middle: 480, gap: 230, most: 2, what: 'the sofa' }, park: { middle: 480, gap: 190, most: 2, what: 'the bench' },
+  airport: { middle: 480, gap: 142, most: 4, what: 'the row of seats' }, train: { middle: 480, gap: 170, most: 4, what: 'the bench seat' },
+  apartment: { middle: 480, gap: 230, most: 2, what: 'the sofa' }, servicecentre: { middle: 480, gap: 142, most: 4, what: 'the waiting seats' }, skypod: { middle: 480, gap: 170, most: 4, what: 'the bench seat' } };
 
 // ---- Speech and mouth shapes --------------------------------------------------------------------------
 const SAY_ORDER = ['Samantha', 'Daniel', 'Karen', 'Fred', 'Moira', 'Ralph', 'Kathy', 'Albert'];
@@ -655,6 +608,28 @@ const REACTIONS = {
   // With a prop. The pose brings its own mug or phone, so not for a character whose file already holds something.
   'over-the-mug': R('prop', 'mild', 2.0, 'Lifts a mug and gives a sideways look over it.', [[0, { face: 'sideeye' }], [0.15, { pose: 'sip' }], [1.4, { pose: '@' }], [1.75, { face: '@' }]]),
   'check-phone': R('prop', 'mild', 2.1, 'Lifts a phone, looks down at it, puts it away.', [[0, { face: 'bored' }], [0.1, { pose: 'phone', look: 'down' }], [1.5, { pose: '@', look: '@' }], [1.85, { face: '@' }]]),
+  // Added 2026-11-26, built on the 20 bigger faces. A big face held through a line is the fault viewers name most,
+  // so each of these arrives through a calmer face, holds the big one for about a second, and leaves through a
+  // calmer one. `big` ones are cartoon moments (tears, hearts, a red face): one in a sketch is plenty.
+  'proud-moment': R('agree', 'mild', 1.7, 'Chin up and a satisfied smile, held, then back.', [[0, { face: 'serene' }], [0.2, { face: 'proud' }], [1.3, { face: 'serene' }], [1.5, { face: '@' }]]),
+  'love-struck': R('agree', 'big', 2.0, 'A smile, then hearts in the eyes and a blush for a second.', [[0, { face: 'happy' }], [0.25, { face: 'smitten' }], [1.35, { face: 'happy' }], [1.75, { face: '@' }]]),
+  'starry-eyed': R('surprise', 'big', 1.9, 'Brows up, then stars in the eyes and an open grin.', [[0, { face: 'curious' }], [0.25, { face: 'excited' }], [1.2, { face: 'happy' }], [1.65, { face: '@' }]]),
+  'fright': R('surprise', 'big', 1.7, 'Goes pale with wide eyes and gritted teeth, then settles to worried.', [[0, { face: 'scared' }], [0.8, { face: 'worried' }], [1.45, { face: '@' }]], 0.4),
+  'huh': R('think', 'medium', 1.8, 'A puzzled face and a scratch of the head.', [[0, { face: 'confused' }], [0.15, { pose: 'scratch' }], [1.2, { pose: '@' }], [1.5, { face: '@' }]]),
+  'blow-up': R('annoyed', 'big', 2.1, 'A hard look that boils over: red face, gritted teeth. Simmers down to annoyed.', [[0, { face: 'stern' }], [0.35, { face: 'furious' }], [1.4, { face: 'annoyed' }], [1.85, { face: '@' }]]),
+  'ew': R('annoyed', 'medium', 1.6, 'Recoils with a curled lip, then lets it go.', [[0, { face: 'disgusted' }], [1.0, { face: 'annoyed' }], [1.35, { face: '@' }]]),
+  'sulk': R('annoyed', 'medium', 2.1, 'Arms cross, a pout, eyes down.', [[0, { face: 'pout' }], [0.15, { pose: 'cross', look: 'down' }], [1.5, { pose: '@', look: '@' }], [1.8, { face: '@' }]]),
+  'big-yawn': R('annoyed', 'medium', 2.0, 'A tired face opens into a yawn and closes again.', [[0, { face: 'tired' }], [0.3, { face: 'yawn' }], [1.25, { face: 'tired' }], [1.75, { face: '@' }]]),
+  'nod-off': R('annoyed', 'medium', 2.7, 'Eyes droop, they are asleep for a second, then jolt awake.', [[0, { face: 'tired' }], [0.45, { face: 'asleep' }], [1.75, { face: 'curious' }], [2.4, { face: '@' }]], 1.1),
+  'blush': R('awkward', 'medium', 1.9, 'Cheeks colour and the eyes drop, then a sheepish look back up.', [[0, { face: 'embarrassed' }], [0.15, { look: 'down' }], [1.1, { look: '@', face: 'sheepish' }], [1.65, { face: '@' }]]),
+  'sweat-it': R('awkward', 'medium', 1.8, 'A fixed grin with a bead of sweat, then a sheepish look.', [[0, { face: 'nervous' }], [1.0, { face: 'sheepish' }], [1.55, { face: '@' }]]),
+  'who-me': R('awkward', 'medium', 1.9, 'Eyes up and lips pursed: nothing to do with me.', [[0, { face: 'innocent' }], [1.2, { face: 'serene' }], [1.6, { face: '@' }]]),
+  'phew': R('awkward', 'mild', 1.7, 'Eyes close in relief, then a calm face.', [[0, { face: 'worried' }], [0.25, { face: 'relieved' }], [1.1, { face: 'serene' }], [1.45, { face: '@' }]]),
+  'tear-up': R('sad', 'big', 2.3, 'The face falls and a tear wells up. Stays sad.', [[0, { face: 'sad' }], [0.4, { face: 'teary' }], [1.7, { face: 'sad' }]], 1.0),
+  'burst-into-tears': R('sad', 'big', 2.7, 'A wobble, then open crying, easing to a tearful face. Stays sad.', [[0, { face: 'teary' }], [0.45, { face: 'crying' }], [1.6, { face: 'teary' }], [2.3, { face: 'sad' }]], 1.0),
+  'queasy': R('sad', 'medium', 2.1, 'Turns green for a moment, then just tired.', [[0, { face: 'worried' }], [0.3, { face: 'sick' }], [1.4, { face: 'tired' }], [1.85, { face: '@' }]]),
+  'seeing-stars': R('sad', 'big', 2.2, 'Knocked silly: crossed-out eyes, then spirals, then a tired blink back.', [[0, { face: 'dazed' }], [0.65, { face: 'dizzy' }], [1.5, { face: 'tired' }], [1.95, { face: '@' }]], 1.0),
+  'tongue-out': R('camera', 'medium', 1.6, 'Turns to the camera, sticks out a tongue with one eye shut, carries on.', [[0, { look: 'camera', face: 'serene' }], [0.3, { face: 'cheeky' }], [0.9, { face: 'serene' }], [1.35, { look: '@', face: '@' }]]),
 };
 
 // Stock gestures: short arm performances for someone who is talking, the way stock reactions are for someone
@@ -669,6 +644,7 @@ const GESTURES = {
   'count-to-three': G('count', 2.2, 'Counts one, two, three on the fingers.', [[0, 'count1'], [0.6, 'count2'], [1.2, 'count3'], [2.0, '@']]),
   // Making a point
   'air-quotes': G('point', 1.1, 'Both hands up, two fingers bending twice.', [[0, 'quotes'], [0.22, 'quotes2'], [0.44, 'quotes'], [0.66, 'quotes2'], [0.9, '@']]),
+  'finger-snap': G('point', 1.2, 'Thumb and middle finger meet, then release.', [[0, 'snapready'], [10 / FPS, 'snapped'], [0.84, '@']]),
   'idea': G('point', 1.2, 'One finger raised: here is a thought.', [[0, 'idea'], [1.0, '@']]),
   'point-at': G('point', 1.0, 'Points at the person they are talking to.', [[0, 'point'], [0.8, '@']]),
   'me': G('point', 1.0, 'A finger turned to their own chest.', [[0, 'self'], [0.8, '@']]),
@@ -680,7 +656,7 @@ const GESTURES = {
   'clap': G('feel', 1.3, 'Three claps.', [[0, 'clap2'], [0.18, 'clap'], [0.36, 'clap2'], [0.54, 'clap'], [0.72, 'clap2'], [0.9, 'clap'], [1.1, '@']]),
   'hands-up': G('feel', 1.3, 'Both hands up: not my fault.', [[0, 'handsup'], [1.1, '@']]),
   'shrug': G('feel', 1.0, 'Shoulders and palms up.', [[0, 'shrug'], [0.8, '@']]),
-  'please': G('feel', 1.3, 'Hands pressed together.', [[0, 'beg'], [1.1, '@']]),
+  'please': G('feel', 1.3, 'Hands clasped across the chest.', [[0, 'beg'], [1.1, '@']]),
   'dismiss': G('feel', 0.9, 'A low flick of the hand.', [[0, 'wave'], [0.7, '@']]),
   // Greeting
   'wave-hello': G('greet', 1.4, 'A raised hand waving side to side.', [[0, 'hello'], [0.25, 'hello2'], [0.5, 'hello'], [0.75, 'hello2'], [1.0, 'hello'], [1.2, '@']]),
@@ -702,14 +678,14 @@ const MOMENTS = {
   'hand-over': { pose: 'give', reach: 126, hold: 0.8, note: 'They step together, one holding something out and the other taking it. Nothing changes hands in the drawing.' },
 };
 const TWO_HANDED = Object.keys(GESTURES).filter((name) => GESTURES[name].steps.some(([, change]) => bodies[change.pose]?.far));
-const gesturesOf = (value) => (value === undefined ? [] : [value].flat().map((item) => (typeof item === 'string' ? { name: item } : item ?? {})));
+const cuesByName = (value) => (value === undefined ? [] : [value].flat().map((item) => (typeof item === 'string' ? { name: item } : item ?? {})));
 
 // Check the whole sketch and report every problem at once.
 function check(sketch, specs) {
   const problems = [], bad = (text) => problems.push(text), many = sketch.scenes !== undefined;
   if (many) {
     if (!Array.isArray(sketch.scenes) || !sketch.scenes.length) bad('"scenes" must list at least one scene, each with its own "set", "cast" and "shots"');
-    for (const field of ['set', 'cast', 'shots', 'laptops', 'busy', 'holding']) if (sketch[field] !== undefined) bad(`"${field}" belongs inside each scene when the sketch has "scenes"`);
+    for (const field of ['set', 'cast', 'shots', 'laptops', 'busy', 'holding', 'things', 'light', 'weather']) if (sketch[field] !== undefined) bad(`"${field}" belongs inside each scene when the sketch has "scenes"`);
   }
   if (sketch.pace !== undefined && !PACES[sketch.pace]) bad(`pace "${sketch.pace}" must be one of: ${Object.keys(PACES).join(', ')}`);
   try { captionSetting(sketch.captions); } catch (error) { bad(error.message); }
@@ -736,7 +712,7 @@ function check(sketch, specs) {
     if (sitters.length) {
       const seat = SEATING[scene.set ?? 'plain'];
       if (scene.set === 'table') bad(`${tag}"sit" is not needed at the table: everyone there sits already`);
-      else if (!seat && !custom) bad(`${tag}"sit" needs a room with a seat: ${Object.keys(SEATING).join(' (sofa), ')} (bench), or your own backdrop with a seat drawn in it. There is nothing to sit on in "${scene.set ?? 'plain'}"`);
+      else if (!seat && !custom) bad(`${tag}"sit" needs a room with a seat: ${Object.entries(SEATING).map(([name, seat]) => `${name} (${seat.what.replace('the ', '')})`).join(', ')}, or your own backdrop with a seat drawn in it. There is nothing to sit on in "${scene.set ?? 'plain'}"`);
       else if (seat && sitters.length > seat.most) bad(`${tag}${seat.what} seats ${seat.most}; ${sitters.length} people are marked "sit"`);
     }
     if (scene.holding !== undefined) {
@@ -759,6 +735,18 @@ function check(sketch, specs) {
         if (!bodies[pose]) bad(`${tag}busy: "${pose}" is not a pose. Choose from: ${Object.keys(bodies).join(', ')}`);
       }
     }
+    // Things placed in the room, and the light and weather over it (2026-11-26).
+    if (scene.light !== undefined && !LIGHTS.includes(scene.light)) bad(`${tag}light "${scene.light}" must be one of: ${LIGHTS.join(', ')}`);
+    if (scene.weather !== undefined && !weathers.includes(scene.weather)) bad(`${tag}weather "${scene.weather}" must be one of: ${weathers.join(', ')}`);
+    if (scene.things !== undefined) {
+      if (!Array.isArray(scene.things)) bad(`${tag}"things" must be a list, such as [{ "what": "plant", "x": 880 }]`);
+      else scene.things.forEach((item, i) => {
+        if (!item || typeof item !== 'object' || !THINGS.includes(item.what)) return bad(`${tag}things[${i}]: "what" must be one of: ${THINGS.join(', ')}`);
+        for (const key of ['x', 'y']) if (item[key] !== undefined && !(item[key] >= -200 && item[key] <= 1160)) bad(`${tag}things[${i}] (${item.what}): "${key}" must be a number; the picture is 960 wide and 540 tall, and the floor line is near 400`);
+        if (item.x === undefined) bad(`${tag}things[${i}] (${item.what}): give "x", where it goes from left (0) to right (960)`);
+        if (item.scale !== undefined && !(item.scale >= 0.3 && item.scale <= 3)) bad(`${tag}things[${i}] (${item.what}): "scale" must be between 0.3 and 3`);
+      });
+    }
     if (scene.laptops !== undefined) {
       if (!Array.isArray(scene.laptops)) bad(`${tag}"laptops" must be a list of character ids, such as ["maya"]`);
       else {
@@ -768,10 +756,27 @@ function check(sketch, specs) {
     }
     const who = (id, where) => { if (!ids.includes(id)) bad(`${where}: "${id}" is not in the cast (${ids.join(', ')})`); };
     const acting = (item, where) => {
-      for (const g of gesturesOf(item.gesture)) {
-        if (!GESTURES[g.name]) bad(`${where}: gesture "${g.name}" is not a stock gesture. Choose from: ${Object.keys(GESTURES).join(', ')}`);
+      if (item.at !== undefined && (!Number.isFinite(item.at) || item.at < 0)) bad(`${where}: "at" must be seconds, 0 or more`);
+      for (const g of cuesByName(item.gesture)) {
+        if (!Object.hasOwn(GESTURES, g.name)) bad(`${where}: gesture "${g.name}" is not a stock gesture. Choose from: ${Object.keys(GESTURES).join(', ')}`);
         if (g.on !== undefined && item.say && !spoken(item.say).toLowerCase().includes(String(g.on).toLowerCase())) bad(`${where}: gesture "${g.name}" is set on the word "${g.on}", which is not in the line`);
-        if (g.at !== undefined && !(g.at >= 0)) bad(`${where}: gesture "at" must be seconds, 0 or more`);
+        if (g.at !== undefined && (!Number.isFinite(g.at) || g.at < 0)) bad(`${where}: gesture "at" must be seconds, 0 or more`);
+        if (g.sound !== undefined) {
+          if (g.name !== 'finger-snap') bad(`${where}: only finger-snap has a release sound. Place other sounds on the shot or line.`);
+          sound(g.sound, where, 'release');
+          for (const cue of cuesOf(g.sound)) if (cue.when !== undefined || cue.at !== undefined) bad(`${where}: a finger-snap sound plays on release. Omit "at" and "when" on the sound.`);
+        }
+      }
+      for (const m of cuesByName(item.motion)) {
+        if (!Object.hasOwn(motions, m.name)) bad(`${where}: unknown motion "${m.name}". Choose from: ${Object.keys(motions).join(', ')}`);
+        if (m.strength !== undefined && !Object.hasOwn(motionStrengths, m.strength)) bad(`${where}: motion strength must be subtle, normal or bold`);
+        if (m.at !== undefined && (!Number.isFinite(m.at) || m.at < 0)) bad(`${where}: motion "at" must be seconds, 0 or more`);
+        if (m.on !== undefined && (typeof m.on !== 'string' || !m.on.trim() || !item.say || !spoken(item.say).toLowerCase().includes(m.on.toLowerCase()))) bad(`${where}: motion "on" must name a word in the line`);
+        if (m.at !== undefined && m.on !== undefined) bad(`${where}: time a motion with either "on" or "at"`);
+      }
+      if (item.walk !== undefined) {
+        if (!Number.isFinite(item.walk?.to) || !Number.isFinite(item.walk?.seconds)) bad(`${where}: "walk" needs a destination "to" and duration "seconds" as numbers`);
+        if (scene.set === 'call' || scene.set === 'table' || sitters.includes(item.who)) bad(`${where}: walking to a mark needs a standing person on a floor`);
       }
       if (item.hold !== undefined && item.hold !== 'none' && !PROPS.includes(item.hold)) bad(`${where}: hold "${item.hold}" is not a prop. Choose from: none, ${PROPS.join(', ')}`);
       if (item.moment !== undefined) {
@@ -794,7 +799,7 @@ function check(sketch, specs) {
       if (shot.frame && !FRAMES.includes(shot.frame)) bad(`${where}: frame "${shot.frame}" must be one of: ${FRAMES.join(', ')}`);
       for (const id of [shot.on ?? []].flat()) who(id, `${where} "on"`);
       if (shot.card !== undefined && (typeof shot.card !== 'string' || !shot.card.trim() || shot.lines?.length)) bad(`${where}: "card" is the words on a title card, and a card shot has no lines`);
-      if (shot.card === undefined && !shot.lines?.length && !(shot.hold > 0) && !(shot.acting ?? []).some((item) => REACTIONS[item?.react] || gesturesOf(item?.gesture).length || item?.enter || item?.exit || item?.moment)) bad(`${where}: a shot with no lines needs "hold" (seconds), or a stock reaction in "acting"`);
+      if (shot.card === undefined && !shot.lines?.length && !(shot.hold > 0) && !(shot.acting ?? []).some((item) => REACTIONS[item?.react] || cuesByName(item?.gesture).length || cuesByName(item?.motion).length || item?.walk || item?.enter || item?.exit || item?.moment)) bad(`${where}: a shot with no lines needs "hold" (seconds), or a stock reaction in "acting"`);
       sound(shot.sound, where, 'shot');
       (shot.lines ?? []).forEach((line, l) => {
         const here = `${where}, line ${l + 1}`;
@@ -876,7 +881,7 @@ function compile(sketch, specs, voiced) {
   // "busy": { "sam": "phone" } keeps that pose up for the whole scene, with eyes down. A busy person does not turn
   // to whoever speaks, and speaks without looking up, until a line or acting entry gives them a look.
   // "holding": { "zoe": "book" } puts that thing in their hand for the scene, carried at chest height (a microphone near the mouth).
-  const face = {}, looking = {}, held = { ...(part.holding ?? {}) }, carryPose = (thing) => (thing === 'mic' ? 'micup' : 'carry');
+  const face = {}, looking = {}, held = { ...(part.holding ?? {}) }, carryPose = (thing) => (thing === 'mic' ? 'micup' : hanging.has(thing) ? 'rest' : 'carry');
   const base = { ...Object.fromEntries(Object.entries(held).map(([id, thing]) => [id, carryPose(thing)])), ...(part.busy ?? {}) };
   for (const id of ids) face[id] = specs[id].resting;
   // On a call everyone looks at their own screen, which is the camera, and nobody turns to whoever speaks.
@@ -937,14 +942,51 @@ function compile(sketch, specs, voiced) {
       }
       busy = Math.max(busy, t2 + 0.3 + (step > 4 ? frames / FPS : 0));
     };
+    // Keep the starting positions for this shot. Move the marks for subsequent shots only.
+    const destinations = new Map();
     const moves = (item, time) => {
+      if (item.walk) {
+        const id = item.who;
+        const otherMove = [...(shot.lines ?? []), ...(shot.acting ?? [])].some((cue) =>
+          (cue.who === id && (cue.enter || cue.exit || cue.moment)) || (cue.moment && cue.with === id));
+        if (otherMove || destinations.has(id) || away[id]) throw new Error(`${cutId}: give ${id} one walk from a visible mark, separate from entrances, exits and shared moments.`);
+        const route = walkCue(set, marks[id], String(item.walk.to), String(item.walk.seconds));
+        if (route.error) throw new Error(`${cutId}: ${id} walk. ${route.error}`);
+        beat(id, time, 'walk', route);
+        destinations.set(id, item.walk.to);
+        busy = Math.max(busy, time + route.frames / FPS);
+        if (shot.frame && shot.frame !== 'wide') warnings.push(`${cutId}: check ${id}'s walk in a wide shot. The camera stays at the starting mark.`);
+      }
       if (item.moment) moment(item.who, item.with, item.moment, time); if (item.enter) walk(item.who, true, item.enter, time); if (item.exit) walk(item.who, false, item.exit, time); };
     for (const id of ids) if (away[id] !== null && away[id] !== undefined) beat(id, start, 'walk', { from: away[id], to: away[id], frames: 1 });
     // Play a stock gesture: only the arms move, and they go back to the pose they had.
-    const gesture = (id, name, time) => {
+    const gesture = (id, { name, sound }, time) => {
       if (held[id] && TWO_HANDED.includes(name)) warnings.push(`${cutId}: ${id} is holding a ${held[id]}, and "${name}" uses both hands, so the ${held[id]} is not drawn while it plays. Use a one-handed gesture, or "hold": "none" in an earlier shot.`);
-      for (const [at, change] of GESTURES[name].steps) beat(id, time + at, 'pose', change.pose === '@' ? base[id] ?? 'rest' : change.pose);
+      for (const [at, change] of GESTURES[name].steps) {
+        beat(id, time + at, 'pose', change.pose === '@' ? base[id] ?? 'rest' : change.pose);
+        if (change.pose === 'snapped') {
+          const release = (from + Math.round((time + at - start) * FPS)) / FPS;
+          for (const cue of cuesOf(sound)) sounds.push({ file: cue.file, at: release, volume: cue.volume ?? 1, length: cue.length ?? null, from: cutId });
+        }
+      }
       busy = Math.max(busy, time + GESTURES[name].seconds);
+    };
+    // Both gesture and motion anchors use the spoken words without voice directions.
+    const perform = (item, time, duration = 0) => {
+      const words = item.say ? spoken(item.say).toLowerCase() : '';
+      const when = (cue) => {
+        const found = cue.on === undefined ? -1 : words.indexOf(String(cue.on).toLowerCase());
+        return time + (cue.at ?? (found >= 0 ? Math.max(0, duration * found / Math.max(1, words.length) - 0.12) : item.say ? 0.15 : 0));
+      };
+      for (const g of cuesByName(item.gesture)) {
+        gesture(item.who, g, when(g));
+        if (item.say && GESTURES[g.name].group === 'face') warnings.push(`${cutId}: the "${g.name}" gesture covers ${item.who}'s mouth while they speak. Use it in a silent shot or on a listener.`);
+      }
+      for (const m of cuesByName(item.motion)) {
+        const at = when(m);
+        beats.push({ id: item.who, at: at - start, action: 'motion', arg: m.name, strength: m.strength ?? 'subtle' });
+        busy = Math.max(busy, at + motions[m.name].frames / FPS);
+      }
     };
     // A new shot starts from where the last one left everyone: same face, looking the same way.
     for (const id of ids) { beat(id, start, 'face', face[id]); if (held[id]) beat(id, start, 'hold', held[id]); if (base[id]) beat(id, start, 'pose', base[id]); if (looking[id]) beat(id, start, 'look', looking[id]); }
@@ -969,16 +1011,10 @@ function compile(sketch, specs, voiced) {
       if (away[line.who]) warnings.push(`${id}: ${line.who} speaks while out of frame. Give them "enter" first, or it plays as a voice from off screen.`);
       act({ who: line.who, hold: line.hold, face: line.face, pose: line.pose, look: target, do: line.do }, time);
       if (!onCall) for (const other of others) if (!absorbed(other) && (looking[other] !== 'camera' || target === other)) act({ who: other, look: line.who }, time);
-      // A gesture starts with the word it is set on, placed by how far through the line that word is, or 0.15 s in.
-      for (const g of gesturesOf(line.gesture)) {
-        const words = spoken(line.say), found = g.on === undefined ? -1 : words.toLowerCase().indexOf(String(g.on).toLowerCase());
-        const when = g.at ?? (found >= 0 ? Math.max(0, duration * (found / Math.max(1, words.length)) - 0.12) : 0.15);
-        gesture(line.who, g.name, time + when);
-        if (GESTURES[g.name].group === 'face') warnings.push(`${id}: the "${g.name}" gesture covers ${line.who}'s mouth while they speak. Use it in a silent shot or on a listener.`);
-      }
+      perform(line, time, duration);
       for (const [other, reaction] of Object.entries(line.reactions ?? {})) { if (REACTIONS[reaction]) react(other, reaction, time + 0.3); else act({ who: other, face: reaction }, time + 0.3); }
       clock = endFrame / FPS;
-      if (line.pose && !gesturesOf(line.gesture).length) beat(line.who, clock + 0.15, 'pose', base[line.who] ?? 'rest');
+      if (line.pose && !cuesByName(line.gesture).length) beat(line.who, clock + 0.15, 'pose', base[line.who] ?? 'rest');
       if (line.face === 'wink') warnings.push(`${id}: "face": "wink" keeps one eye shut for the whole line and after it, which reads as closed eyes. Use "react": "one-wink" for a single wink.`);
       // A moment set on a line starts as the line ends.
       if (line.moment) { moment(line.who, line.with, line.moment, clock + 0.1); clock = Math.max(clock, busy - (line.pause ?? pace[0])); }
@@ -987,7 +1023,13 @@ function compile(sketch, specs, voiced) {
       clock += Math.max(line.pause ?? pace[0], line.react ? REACTIONS[line.react].seconds : 0);
       last = line.who; speakers.push(line.who);
     });
-    for (const item of shot.acting ?? []) { act(item, start + (item.at ?? 0)); moves(walkedIn.includes(item) ? { ...item, enter: undefined } : item, start + (item.at ?? 0)); if (item.react) react(item.who, item.react, start + (item.at ?? 0), item.stretch ?? 1); for (const g of gesturesOf(item.gesture)) gesture(item.who, g.name, start + (item.at ?? 0) + (g.at ?? 0)); }
+    for (const item of shot.acting ?? []) {
+      const time = start + (item.at ?? 0);
+      act(item, time);
+      moves(walkedIn.includes(item) ? { ...item, enter: undefined } : item, time);
+      if (item.react) react(item.who, item.react, time, item.stretch ?? 1);
+      perform(item, time);
+    }
     clock += shot.hold ?? (shot.card ? 1.8 : shot.lines?.length ? pace[1] : 0);
     clock = Math.max(clock, busy + 0.3);   // a shot never cuts away in the middle of a reaction
     // An arm or a head needs about a third of a second to move. A move started in a shot's last half second is cut off.
@@ -1005,10 +1047,11 @@ function compile(sketch, specs, voiced) {
       call = { tiles: (solo ? [solo] : ids).map((id) => ({ box: solo ? big : tiles[ids.indexOf(id)], name: specs[id].name, wall: CALL_WALLS[ids.indexOf(id) % CALL_WALLS.length], speaking: !solo && speakers.includes(id) })) };
       if (solo) callCast = Object.fromEntries(ids.map((id) => [id, id === solo ? webcam(id, big) : { ...marks[id], x: -3000 }]));
     }
-    cuts.push({ id: cutId, shot: cutId, scene: n, from, to, set, staging: kind.toUpperCase(), cast: callCast ?? marks, ...(call ? { call } : {}), camera: onCall ? [0, 0, W] : camera(kind === 'group' && on.length < 2 ? 'medium' : kind, on.length ? on : ids),
+    cuts.push({ id: cutId, shot: cutId, scene: n, from, to, set, things: part.things, light: part.light, weather: part.weather, staging: kind.toUpperCase(), cast: callCast ?? { ...marks }, ...(call ? { call } : {}), camera: onCall ? [0, 0, W] : camera(kind === 'group' && on.length < 2 ? 'medium' : kind, on.length ? on : ids),
       backdrop: custom ? part.set : null, beats: beats.sort((a, b) => a.at - b.at), punches: [], move: shot.zoom ? { type: 'zoom', scale: shot.zoom } : null,
-      angle: shot.end === 'fade' ? 'ending' : undefined, frame: kind, on, label: shot.label, ...(shot.card ? { card: { text: shot.card, sub: shot.sub ?? '' } } : {}), ...(peak !== null && !shot.lines?.length ? { peak: Math.min(to - 1, peak), played } : {}) });
+      angle: shot.end === 'fade' ? 'ending' : undefined, shoulder: shot.shoulder && typeof shot.shoulder === 'object' ? shot.shoulder : undefined, frame: kind, on, label: shot.label, ...(shot.card ? { card: { text: shot.card, sub: shot.sub ?? '' } } : {}), ...(peak !== null && !shot.lines?.length ? { peak: Math.min(to - 1, peak), played } : {}) });
     for (const text of slices) warnings.push(`${cutId}: ${text}`);
+    for (const [id, x] of destinations) marks[id] = { ...marks[id], x };
     clock = to / FPS;
   });
   });
@@ -1281,7 +1324,9 @@ async function readable(workspace, sketch) {
   const plan = compile(sketch, specs, {}), seconds = (frames) => (frames / FPS).toFixed(1);
   const words = plan.lines.reduce((sum, line) => sum + spoken(line.text).split(/\s+/).length, 0), setting = captionSetting(sketch.captions);
   const sent = linesOf(sketch).filter((line) => !line.audio && !line.voice).reduce((sum, line) => sum + line.say.length, 0);
-  const acted = (item) => [item.hold && (item.hold === 'none' ? 'puts it away' : `holds a ${item.hold}`), item.moment && `${item.moment} with ${item.with}`, item.enter && `walks in from the ${item.enter}`, item.exit && `walks out to the ${item.exit}`, item.react && `plays ${item.react}`, ...gesturesOf(item.gesture).map((g) => `${g.name}${g.on ? ` on "${g.on}"` : ''}`), item.face, item.pose, item.do, item.look && `looks ${item.look === 'camera' ? 'at camera' : item.look}`].filter(Boolean).join(', ');
+  const acted = (item) => [item.hold && (item.hold === 'none' ? 'puts it away' : `holds a ${item.hold}`), item.moment && `${item.moment} with ${item.with}`, item.enter && `walks in from the ${item.enter}`, item.exit && `walks out to the ${item.exit}`, item.react && `plays ${item.react}`, item.walk && `walks to x ${item.walk.to} in ${item.walk.seconds} s`,
+    ...cuesByName(item.gesture).map((g) => `${g.name}${g.on ? ` on "${g.on}"` : ''}${g.sound ? ' with ' + cuesOf(g.sound).map((cue) => cue.file).join(', ') : ''}`),
+    ...cuesByName(item.motion).map((m) => `${m.strength ?? 'subtle'} ${m.name}${m.on ? ` on "${m.on}"` : m.at !== undefined ? ` at ${m.at} s` : ''}`), item.face, item.pose, item.do, item.look && `looks ${item.look === 'camera' ? 'at camera' : item.look}`].filter(Boolean).join(', ');
   const heard = (value, timing) => cuesOf(value).map((cue) => `       ♪ ${cue.file}${timing === 'line' ? (cue.when === 'with' ? ' with the line' : ' after the line') : ` at ${cue.at ?? 0} s`}`);
   const room = (part) => [`set: ${part.set ?? 'plain'}`, `cast: ${(part.cast ?? []).map((entry) => (typeof entry === 'string' ? entry : `${entry?.id}${entry?.sit ? ' (sitting)' : ''}`)).join(', ')}`, part.laptops?.length && `laptops: ${part.laptops.join(', ')}`, part.holding && `holding: ${Object.entries(part.holding).map(([id, thing]) => `${id} (${thing})`).join(', ')}`, part.busy && `busy: ${Object.entries(part.busy).map(([id, pose]) => `${id} (${pose})`).join(', ')}`].filter(Boolean).join(' · ');
   const out = [sketch.title ?? '(untitled)', [parts.length === 1 && room(parts[0]), sketch.tone && `tone: ${sketch.tone}`, `pace: ${sketch.pace ?? 'normal'}`,
@@ -1297,7 +1342,7 @@ async function readable(workspace, sketch) {
       if (shot.card) out.push(`     CARD: ${shot.card}${shot.sub ? `  /  ${shot.sub}` : ''}`);
       out.push(...heard(shot.sound, 'shot'));
       for (const line of shot.lines ?? []) {
-        const note = acted({ face: line.face, pose: line.pose, do: line.do, react: line.react, gesture: line.gesture, enter: line.enter, exit: line.exit, moment: line.moment, with: line.with, hold: line.hold }), reactions = Object.entries(line.reactions ?? {}).map(([id, face]) => `${specs[id]?.name ?? id}: ${face}`).join(', ');
+        const note = acted({ face: line.face, pose: line.pose, do: line.do, react: line.react, gesture: line.gesture, motion: line.motion, walk: line.walk, enter: line.enter, exit: line.exit, moment: line.moment, with: line.with, hold: line.hold }), reactions = Object.entries(line.reactions ?? {}).map(([id, face]) => `${specs[id]?.name ?? id}: ${face}`).join(', ');
         out.push(`     ${(specs[line.who]?.name ?? line.who).toUpperCase()}${note ? ` (${note})` : ''}${line.voice ? ` {${line.voice} voice}` : ''}: ${line.say}${reactions ? `   [${reactions}]` : ''}`);
         out.push(...heard(line.sound, 'line'));
         if (line.pause !== undefined) out.push(`       … pause ${line.pause} s`);

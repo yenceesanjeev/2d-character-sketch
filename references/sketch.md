@@ -35,7 +35,10 @@ Render it with `node SKILL/scripts/sketch.mjs render sketches/tea.json --draft`,
 | Field | Meaning |
 | --- | --- |
 | `title` | A name for the record. Optional. |
-| `set` | The room: `plain`, `home`, `park`, `office`, `table`, `conference`, `terrace`, `kitchen`, `reception`, `cafe`, `corridor`, `call`, or the path of an SVG backdrop. Default `plain`. See [Rooms](#rooms). |
+| `set` | The room: one of the 39 in [Rooms](#rooms), such as `plain`, `home`, `street`, `beach` or `table`, or the path of an SVG backdrop. Default `plain`. |
+| `light` | `day` (the default), `evening`, `night`, `neon` or `dim`. A wash over the whole picture, people included. See [Light, weather and things](#light-weather-and-things). |
+| `weather` | `rain` or `snow`, falling across the frame. Leave it out for none. |
+| `things` | Furniture and objects placed in the room, as `[{ "what": "plant", "x": 880 }]`. See [Light, weather and things](#light-weather-and-things). |
 | `cast` | Character ids from screen left to screen right. Everyone stays in place for the whole scene. An entry can be an object instead of an id: `{ "id": "sam", "sit": true }` seats them on the room's sofa or bench, and `x`, `y`, `scale` and `mirror` place them by hand. |
 | `shots` | The shots, in order. |
 | `voice` | `say`, `openvoice`, `elevenlabs`, `sarvam` or `none`. The `--voice` option overrides it. |
@@ -46,7 +49,7 @@ Render it with `node SKILL/scripts/sketch.mjs render sketches/tea.json --draft`,
 | `laptops` | Character ids who get an open laptop on the table in front of them, such as `["maya", "theo"]`. Only with `"set": "table"`. The `type` pose then reads as working on it. |
 | `holding` | Things in people's hands for the whole scene, as `{ "omar": "cup" }`. The thing is carried at chest height, out to one side where it can be seen; a `mic` is held under the chin, clear of the mouth. One thing per person: a pose or reaction that brings its own (`phone`, `sip`, `check-phone`) moves the held thing to the other hand meanwhile. Things: `phone`, `mug`, `pen`, `book`, `clipboard`, `mic`, `cup`, `glass`, `bottle`, `tablet`, `folder`, `sandwich`, `apple`, `pizza`, `gift`, `flowers`, `remote`, `keys`, `card`, `trophy`, `sign`. |
 | `busy` | People occupied for the whole scene, as `{ "sam": "phone" }`: a character id and the pose they keep up. Useful poses: `phone`, `sip`, `cross`, and `type` at the table. Their eyes stay down, they do not turn to whoever speaks, and they speak without looking up. A `look` on one of their lines, or a stock reaction, lifts their eyes; a reaction puts them back afterwards. After a gesture on a line the busy pose returns. |
-| `scenes` | A list of scenes, in place of `set`, `cast`, `laptops`, `busy` and `shots` at the top. See [Several rooms](#several-rooms-scenes). |
+| `scenes` | A list of scenes, in place of `set`, `cast`, `laptops`, `busy`, `things`, `light`, `weather` and `shots` at the top. See [Several rooms](#several-rooms-scenes). |
 | `music` | A sound file played under the whole video: `"sfx/theme.mp3"` or `{ "file": ..., "volume": 0.2 }`. Default volume 0.25. It fades out with the video. See [Sound](#sound). |
 
 ### Several rooms: scenes
@@ -90,9 +93,38 @@ When the script moves between places, list scenes. Each scene has its own `set`,
 | `call` | A video call: square tiles on a dark screen, one person in each | shown from the chest up, looking at their own camera |
 | `office` | An open office floor with desks | stand |
 | `table` | A glass-walled meeting room | sit behind a table |
+| `bedroom` | A bed along one side, a window, a bedside table and lamp | stand |
+| `classroom` | A board above, a clock, a teacher's desk, pupils' heads along the bottom | stand |
+| `hospital` | A ward: a curtain at one edge, a bed and drip stand at the other | stand |
+| `gym` | High windows, a rubber floor, weights, a treadmill | stand |
+| `street` | A pavement in front of buildings, a doorway and shop window at the edges, the road below | stand |
+| `shop` | A supermarket aisle: hanging signs, shelves of goods | stand |
+| `restaurant` | Warm panelled walls, hanging lamps, laid tables at the sides | stand |
+| `stage` | A comedy club: brick wall, curtains, a pool of light, the front row's heads | stand |
+| `studio` | A television news set: screens above, a long desk in front of the presenters | stand behind the desk |
+| `lift` | Inside a lift: steel panels, a floor display, the buttons | stand |
+| `beach` | Sky, a band of sea, sand, a parasol and towel | stand |
+| `forest` | Tall trunks at the edges, bushes, grass and a path | stand |
+| `garage` | A workshop: tools on a board, a workbench, shelves of boxes | stand |
+| `library` | Book spines above and below, tall shelves at the edges | stand |
+| `lab` | Glass-fronted cupboards, a bench of glassware, a chart | stand |
+| `airport` | A departure gate: a board above, glass with a plane's tail beyond, a row of seats | stand, or up to four sit on the seats |
+| `train` | Inside a carriage: a long window, straps, a bench seat | stand, or up to four sit on the bench |
+| `servers` | A server room: racks of small lights at the edges | stand |
+| `stall` | A street-food or tea stall: a striped awning, a counter with a kettle and jars | stand |
+| `futurecafe` | A future coffee bar: floating menu panels above, a rounded counter with a glowing strip and a pickup hatch | stand |
+| `skyline` | A future street: pale towers and sky-pods above, a glowing kerb, a moving walkway, a road of light | stand |
+| `apartment` | A future flat: a long window on the towers, a charging nook, a wall screen, a sofa | stand, or two sit on the sofa |
+| `chargebar` | A dim bar where agents charge: shelves of glowing cells, cables down the walls, sockets on a dark counter | stand |
+| `agency` | An agent staffing agency: a board of person-and-agent matches, glass booths at the sides | stand |
+| `servicecentre` | An agent service centre: an "updating" sign, a scanning arch, a ticket number, a row of seats | stand, or up to four sit on the seats |
+| `skypod` | Inside a sky-pod carriage: one long rounded window on the towers, a bench seat | stand, or up to four sit on the bench |
+| `skydock` | A rooftop landing deck: far towers, a glass rail, a landing ring, the nose of a hover-car | stand |
 | `backdrops/x.svg` | Your own 960 × 540 SVG picture | stand |
 
-**Sitting.** `"sit": true` on a cast entry sits that person on the sofa or bench, facing front with their knees and feet in view and their hands in their lap. Sitters share the seat in cast order, 230 units apart on the sofa and 190 on the bench; standing people in the same scene keep their usual places, so give them an `x` clear of the seat. A sitter uses the seated arm poses, so `type` works and `pockets` does not. In your own backdrop, `sit` draws the same figure wherever you place it: draw the seat's top edge about 128 × scale below the `y` you give, which is lap height.
+The 19 places from `bedroom` to `stall` were added on 2026-11-26, and the eight from `futurecafe` down on 2026-11-27 for a world where agents live beside people; the user has reviewed none of them yet. `options rooms` draws all 39 with two of your characters in each.
+
+**Sitting.** `"sit": true` on a cast entry sits that person on the sofa, bench or seats (`home`, `park`, `airport`, `train`), facing front with their knees and feet in view and their hands in their lap. Sitters share the seat in cast order, 230 units apart on the sofa, 190 on the park bench, 142 at the airport and 170 on the train; standing people in the same scene keep their usual places, so give them an `x` clear of the seat. A sitter uses the seated arm poses, so `type` works and `pockets` does not. In your own backdrop, `sit` draws the same figure wherever you place it: draw the seat's top edge about 128 × scale below the `y` you give, which is lap height.
 
 A `medium` or `close` on one of two people sharing a seat slides sideways so the other's face is wholly out of frame, or wholly in. That leaves the subject off-centre. To frame both, use `group`.
 
@@ -111,6 +143,7 @@ Rules for drawing a backdrop, from the sitcom these characters were made for. Th
 9. **Depth without perspective.** Overlap, smaller size and paler, greyer tones for what is farther away. No vanishing points.
 10. **One light direction** across every backdrop in a video.
 11. **Check every framing** on the contact sheet: the wide, each medium, each close. Nothing important at the frame edge.
+12. **Skin must stand out from whatever hands rest on.** A table, desk or counter in a mid-brown wood swallows tan forearms and hands. Check it against every cast member's skin; a darker walnut or a pale top works. This came from the sitcom's writing room on 2026-11-13, where one writer's forearms vanished into a light wood table.
 
 **A video call** is the `call` room. Two rules come from the user (2026-11-13) and the room follows both without being told:
 
@@ -142,6 +175,24 @@ Where the furniture is, so you can stand people clear of it or in front of it:
 | `office` | a row of desks and monitors 150 to 910, behind everyone |
 | `table` | the table runs the full width; each person gets a chair |
 
+### Light, weather and things
+
+Three scene fields change how a room looks without a new drawing. They multiply: 39 rooms, five kinds of light, two kinds of weather and 55 things.
+
+**Light.** `"light": "evening"` puts a sunset glow over the room; `"night"` cools and darkens it; `"dim"` is a room with the lights low; `"neon"` (2026-11-27) is a future city at night, violet over the room and a faint teal over everyone. Light is drawn in two passes: a strong one over the room and under the people, then a gentle one over everything. So the room changes a lot and faces, skin and hair keep their colours. (One pass over everything made a night street murky and turned black hair brown at sunset.) Things placed in front of the cast get only the gentle pass, so at `night` a desk near the camera is lighter than the wall. Check a night wide shot on the contact sheet: small figures in dark clothes are the first to get lost.
+
+**Weather.** `"weather": "rain"` or `"snow"` falls across the whole frame and moves. It does not know about roofs, so use it outdoors (`street`, `park`, `beach`, `forest`, `terrace`, `stall`).
+
+**Things.** `"things": [{ "what": "whiteboard", "x": 300 }, { "what": "plant", "x": 880 }, { "what": "desk", "x": 480 }]` places furniture and objects. `x` runs from 0 (left) to 960 (right) and is required. Each thing has a usual place: a wall thing hangs above the heads, a floor thing stands where the wall meets the floor behind the cast, and a few are drawn in front of the cast, near the camera. To override: `"y"` (the floor line is near 400, feet land near 480), `"scale"`, `"flip": true`, and `"front": true` or `false`. `options things <id>` draws every one beside a character for size.
+
+| Where | Things |
+| --- | --- |
+| On the wall | `clock`, `picture`, `window`, `tv`, `whiteboard`, `poster`, `bunting`, `shelf`, and from 2026-11-27 `holoboard` (a floating see-through sign) and `drone` (hovering with a parcel) |
+| Behind the cast | `plant`, `lamp`, `bookshelf`, `door`, `fridge`, `cooler`, `vending`, `coatrack`, `bin`, `sofa`, `armchair`, `bed`, `tree`, `bush`, `streetlamp`, `bench`, `car`, `bike`, `rack`, `xmastree`, `balloons`, `tent`, and from 2026-11-27 `kiosk`, `dock` (a charging nook), `chargepost`, `slidedoor`, `podchair`, `floatlamp`, `hovercar` |
+| In front of the cast | `desk`, `podium`, `micstand`, `cafetable`, `stool`, `easel`, `cart`, `boxes`, `cone`, `campfire`, `suitcases`, `dog`, `cat`, and from 2026-11-27 `queuerope`, `minibot` (a floor-cleaning robot), `holotable` |
+
+Rules that keep a dressed room readable: place things at the edges or between people, never behind a head; two or three things are plenty; a thing in front hides the legs of whoever stands behind it, so keep faces and hands clear. Nobody sits on a placed `sofa`, `bench` or `armchair`: only a room's own seat works with `"sit"`. Things do not move, and the dog and cat sit still.
+
 ## A shot
 
 | Field | Meaning |
@@ -153,6 +204,7 @@ Where the furniture is, so you can stand people clear of it or in front of it:
 | `acting` | Timed acting with no speech. See below. |
 | `zoom` | A slow push in over the shot, as a scale: `1.1` is gentle, `1.25` is strong. |
 | `end` | `"fade"` fades to black at the end of the shot. Use it on the last shot only. |
+| `shoulder` | `{ "who": "maya", "side": "right" }` draws that person from behind, large, at the left or right edge of the frame: an over-the-shoulder single. Use it on a `medium`, not a `close`. `"inset"` (default 70) moves it in from the edge; use about 185 when the video will be cropped to 4:3, or the crop removes it. Added 2026-12-10; the agent checked it on stills and the user has seen three test shots. See [A sitcom camera](#a-sitcom-camera). |
 
 ## A line
 
@@ -161,6 +213,9 @@ Where the furniture is, so you can stand people clear of it or in front of it:
 | `who` | The speaker's id. |
 | `say` | The words, as they should be spoken. With ElevenLabs, a short delivery cue in square brackets at the start directs the emotion: `"[dry, unimpressed] This is coffee."` One cue per line, a few plain words. The free voices and captions skip it. A cue counts toward the characters sent. |
 | `face` | The speaker's expression from this line on. It stays until changed. |
+| `gesture` | A [stock gesture](#stock-gestures), optionally timed to a word. |
+| `motion` | A [timed movement](#timed-movements) that returns to the current pose. |
+| `walk` | A [walk to a mark](#walking-in-and-out), starting with the line. |
 | `pose` | A pose held for this line only. The speaker returns to rest afterwards. |
 | `to` | Who they are speaking to. Default: whoever spoke last, or the nearest person. |
 | `look` | Where the speaker looks instead: an id, `camera`, `down` or `up`. An id or `camera` turns the head. `down` and `up` move the eyes and tip the head a little, which reads only in a `close` or `medium`. `down` also brings the head round to face front, so a look from `down` to `camera` is only the eyes lifting. For a turn the viewer can see, have them look at another person first. |
@@ -257,8 +312,27 @@ A stock reaction is a short, pre-timed performance that any character can play a
 | To the camera | `smug-to-camera` | mild | 1.8 s | Turns to the camera, pleased with themselves. |
 | With a prop | `over-the-mug` | mild | 2 s | Lifts a mug and gives a sideways look over it. |
 | With a prop | `check-phone` | mild | 2.1 s | Lifts a phone, looks down at it, puts it away. |
+| Agreeing, warming to something | `proud-moment` | mild | 1.7 s | Chin up and a satisfied smile, held, then back. |
+| Agreeing, warming to something | `love-struck` | big | 2 s | A smile, then hearts in the eyes and a blush for a second. |
+| Thinking | `huh` | medium | 1.8 s | A puzzled face and a scratch of the head. |
+| Surprised | `starry-eyed` | big | 1.9 s | Brows up, then stars in the eyes and an open grin. |
+| Surprised | `fright` | big | 1.7 s | Goes pale with wide eyes and gritted teeth, then settles to worried. |
+| Annoyed or worn down | `blow-up` | big | 2.1 s | A hard look that boils over: red face, gritted teeth. Simmers down to annoyed. |
+| Annoyed or worn down | `ew` | medium | 1.6 s | Recoils with a curled lip, then lets it go. |
+| Annoyed or worn down | `sulk` | medium | 2.1 s | Arms cross, a pout, eyes down. |
+| Annoyed or worn down | `big-yawn` | medium | 2 s | A tired face opens into a yawn and closes again. |
+| Annoyed or worn down | `nod-off` | medium | 2.7 s | Eyes droop, they are asleep for a second, then jolt awake. |
+| Awkward | `blush` | medium | 1.9 s | Cheeks colour and the eyes drop, then a sheepish look back up. |
+| Awkward | `sweat-it` | medium | 1.8 s | A fixed grin with a bead of sweat, then a sheepish look. |
+| Awkward | `who-me` | medium | 1.9 s | Eyes up and lips pursed: nothing to do with me. |
+| Awkward | `phew` | mild | 1.7 s | Eyes close in relief, then a calm face. |
+| Low | `tear-up` | big | 2.3 s | The face falls and a tear wells up. Stays sad. |
+| Low | `burst-into-tears` | big | 2.7 s | A wobble, then open crying, easing to a tearful face. Stays sad. |
+| Low | `queasy` | medium | 2.1 s | Turns green for a moment, then just tired. |
+| Low | `seeing-stars` | big | 2.2 s | Knocked silly: crossed-out eyes, then spirals, then a tired blink back. |
+| To the camera | `tongue-out` | medium | 1.6 s | Turns to the camera, sticks out a tongue with one eye shut, carries on. |
 
-There are 31. Every one puts the pose back and opens the eyes again. All but two put the face back as well: `look-up-skeptical` leaves the character `skeptical` and `deflate` leaves them `sad`, because those are changes of mood. `mild` is the default choice. `medium` is for a moment the script clearly calls for. The two prop reactions bring their own mug or phone, so do not use them on a character whose file already `holds` something.
+There are 50. The last 19 in the table were added on 2026-11-26 to play the [bigger expressions](#vocabulary); the agent set their timings from frame strips and the user has not reviewed them. Every one puts the pose back and opens the eyes again. All but four put the face back as well: `look-up-skeptical` leaves the character `skeptical`, and `deflate`, `tear-up` and `burst-into-tears` leave them `sad`, because those are changes of mood. `mild` is the default choice. `medium` is for a moment the script clearly calls for. `big` is a cartoon moment (tears, hearts, a red face, stars): use one where the story turns on it, at most once in a sketch, and frame it `close` or `medium`, because the tears, sweat and blush are small in a wide shot. A big reaction never starts or ends on its big face; it goes through a calmer one each way, which is what keeps it from reading as a face that is stuck. The two prop reactions bring their own mug or phone, so do not use them on a character whose file already `holds` something.
 
 Three places take one:
 
@@ -276,6 +350,25 @@ In `acting`, `"stretch": 1.5` plays a reaction that much slower, for "a slow dou
 
 Most are deliberately mild, because every note so far on a reaction has been "too much". The timings were set by reading those strips, not by watching at speed, so treat a user's note on one as a reason to change the table in `scripts/sketch.mjs`. Faces change in a single frame; only head turns, nods and arm moves are eased.
 
+## Timed movements
+
+Add `motion` to a line or to a shot's `acting` entry. Use a name, an object with timing and strength, or a list. Each movement settles back to the performance underneath it. Start with one small change and replay the shot with sound.
+
+```json
+{ "who": "zoe", "say": "Please. Just one minute. Please!", "pose": "beg", "motion": { "name": "palm-lift", "on": "Please!", "strength": "subtle" } }
+```
+
+On a line, `on` estimates timing from the first matching text, ignoring case and voice directions. It starts 0.12 seconds ahead of that estimate, bounded by the start of the line. Use `at` instead for exact seconds from the line start. Without either it starts 0.15 seconds in. For silent acting or a listener, the outer `at` is measured from the shot start and an inner `at` adds a delay. Strengths are `subtle` (default), `normal` and `bold`. The cut leaves time for the move to finish.
+
+| Intent | Options |
+| --- | --- |
+| A small response | `nod-once`, `question`, `chin-up`, `reconsider`, `exhale`, `incline`, `withdraw`, `small-no`, `hold-steady` |
+| Eyes and attention | `glance-left`, `glance-right`, `check-down`, `search`, `brow`, `squint`, `slow-blink`, `double-blink` |
+| Larger reactions | `listen`, `recoil`, `double-take`, `sigh`, `agree` |
+| Hands and shoulders | `palm-lift`, `emphasis`, `sweep`, `shrug` |
+
+A `shrug` gesture turns the palms up. A `shrug` motion lifts the shoulders over the current pose. Check a prop or an ongoing gesture before combining them. Use `hold-steady` for a quiet delivery.
+
 ## Stock gestures
 
 A stock gesture is to someone talking what a stock reaction is to someone listening: a short, pre-timed movement of the arms that ends by itself. It never changes the face, so it sits on any line.
@@ -287,6 +380,7 @@ A stock gesture is to someone talking what a stock reaction is to someone listen
 | Counting | `count-three` | 1.1 s | Three fingers up. |
 | Counting | `count-to-three` | 2.2 s | Counts one, two, three on the fingers. |
 | Making a point | `air-quotes` | 1.1 s | Both hands up, two fingers bending twice. |
+| Making a point | `finger-snap` | 1.2 s | Thumb and middle finger meet, then release ten frames in. |
 | Making a point | `idea` | 1.2 s | One finger raised: here is a thought. |
 | Making a point | `point-at` | 1 s | Points at the person they are talking to. |
 | Making a point | `me` | 1 s | A finger turned to their own chest. |
@@ -297,7 +391,7 @@ A stock gesture is to someone talking what a stock reaction is to someone listen
 | Feeling | `clap` | 1.3 s | Three claps. |
 | Feeling | `hands-up` | 1.3 s | Both hands up: not my fault. |
 | Feeling | `shrug` | 1 s | Shoulders and palms up. |
-| Feeling | `please` | 1.3 s | Hands pressed together. |
+| Feeling | `please` | 1.3 s | Hands clasped across the chest. |
 | Feeling | `dismiss` | 0.9 s | A low flick of the hand. |
 | Greeting | `wave-hello` | 1.4 s | A raised hand waving side to side. |
 | Stance and thinking | `hands-on-hips` | 1.8 s | Both hands on the hips, held. |
@@ -307,7 +401,7 @@ A stock gesture is to someone talking what a stock reaction is to someone listen
 | Hand at the face | `shh` | 1.3 s | A finger to the lips. |
 | Hand at the face | `facepalm` | 1.6 s | A hand over the face. |
 
-There are 24. Put one on a line, and say which word it lands on:
+There are 25. Choose a word for the gesture to start near.
 
 ```json
 { "who": "zoe", "say": "There are three problems. Cost, time, and Walt.", "gesture": { "name": "count-to-three", "on": "Cost" } }
@@ -315,11 +409,17 @@ There are 24. Put one on a line, and say which word it lands on:
 { "who": "walt", "say": "I heard that.", "gesture": "hands-on-hips" }
 ```
 
+For a finger snap with sound, use the path to a local file whose click starts immediately. The tool puts the sound on the release frame, including when the shot follows other shots. Leave out `sound` for a silent snap. Keep a wave for an actual greeting.
+
+```json
+{ "frame": "medium", "acting": [{ "who": "zoe", "at": 0.6, "gesture": { "name": "finger-snap", "sound": { "file": "sfx/snap.wav", "volume": 0.8 } } }] }
+```
+
 - **Holding something.** A one-handed gesture works while the person holds a thing: the thing moves to their other hand for the gesture. A gesture that needs both hands (`air-quotes`, `clap`, `hands-up`, `shrug`, `please`, `hands-on-hips`, `arms-crossed`) leaves nowhere for it, so it is not drawn while the gesture plays, and the tool warns. Pick a one-handed gesture for someone with a coffee.
 - **A list spoken slowly.** `count-to-three` takes 2.2 seconds whatever the line does. When the line says the numbers, give each its own gesture so each lands on its word: `"gesture": [{ "name": "count-one", "on": "One" }, { "name": "count-two", "on": "Two" }, { "name": "count-three", "on": "Three" }]`.
 - `"on"` is a word in the line. The gesture starts just before it, placed by how far through the line the word is. That is an estimate, not a measurement of the recording, so check the strip. On a two-sentence line in the free `openvoice` voice, air quotes set on the last sentence's second word landed after the speech had ended; one word earlier put them inside it. With ElevenLabs the estimate was about a second late: the user saw air quotes set on "everything" miss the word. **To land a gesture on a word exactly, measure the word in the recording and use `"at"`:** a speech-to-text tool with word times (Whisper) put "everything" at 1.22 to 1.82 s, and `"at": 1.0` made the fingers bend on it. Start about 0.2 s before the word, since the arms take a third of a second to rise.
 - **In a `medium`, use gestures made at head height.** `point-at` (and other chest-height arms) can fall below the bottom of a waist-up frame and not show at all, as seen on 2026-11-13. `air-quotes`, `stop`, `idea`, counting and `fist-pump` show.
-- Without `"on"` the gesture starts as the line does. `"at"` gives seconds from the start of the line instead.
+- Without `"on"` the gesture starts 0.15 seconds into the line. `"at"` gives seconds from the start of the line instead.
 - A line takes one gesture or a list. In `acting`, `{ "who": id, "at": seconds, "gesture": name }` plays one in a silent shot or on a listener.
 - The two in the last group put a hand in front of the mouth. The tool warns if one is set on a spoken line.
 - One gesture on the word that matters does more than one on every line. People whose hands never stop read as frantic.
@@ -328,7 +428,15 @@ There are 24. Put one on a line, and say which word it lands on:
 
 ## Walking in and out
 
-Someone can walk into the frame to their place, or out of it:
+Use `walk` to cross a shot from the current position to a new horizontal mark. The frame runs from x 0 to 960. In a wide shot, leave room for the whole body at both ends.
+
+```json
+{ "frame": "wide", "acting": [{ "who": "walt", "at": 0.3, "walk": { "to": 710, "seconds": 2.5 } }] }
+```
+
+A walk on a line begins when the speaker starts talking. An acting entry can start it earlier. Each person gets one straight crossing per shot, keeping their height and size. The next shot starts at the new position. Keep entrances, exits and shared moments for that person in separate shots. Check that the speaker is clear of foreground heads on the important words. The camera stays where it began.
+
+For an entrance or exit, use the side of the frame.
 
 ```json
 { "frame": "wide", "acting": [{ "who": "walt", "at": 0.4, "enter": "right" }], "lines": [ ... ] }
@@ -338,7 +446,7 @@ Someone can walk into the frame to their place, or out of it:
 - `enter` and `exit` take `left` or `right`, the side of the frame. In `acting`, the walk starts at `at`; other people's lines carry on over it, and the walker's own first line waits until they have arrived. On a line, the speaker walks in as they start talking.
 - Anyone whose first move in a scene is `enter` is out of frame from the start of that scene. After `exit` they stay out, in later shots too, until they `enter` again.
 - The walk takes about one to two and a half seconds, depending on how far they have to go, and the shot waits for it.
-- Use a `wide` so the walk is in view. A person walks with a simple step and a bob, facing the way they go. They cannot walk toward or away from the camera, sit down or stand up.
+- Use a `wide` so the walk is in view. The shared renderer now alternates planted shoes, bends the knee and swings free arms. Inspect a whole step against the floor and leave the arms at rest for the first check. They cannot walk toward or away from the camera, sit down or stand up.
 - Sitters cannot walk. A line spoken by someone who is out of frame gets a warning.
 
 ## Moments two people share
@@ -365,7 +473,9 @@ Two people of very different `height` can do these, but the taller one reaches d
 
 **Expressions** (`face`, `reactions`, `resting`): `neutral`, `serene`, `happy`, `laugh`, `offer`, `smug`, `wink`, `defiant`, `skeptical`, `sideeye`, `eyeroll`, `thinking`, `stern`, `angry`, `annoyed`, `bored`, `tired`, `worried`, `curious` (a mild surprise: brows up, mouth closed), `sheepish`, `sad`, `pained`, `surprised`, `shocked`. Every character's sheet shows all of them.
 
-**Poses for gestures.** Each stock gesture is built from arm poses that can also be used directly as a `pose`: `count1`, `count2`, `count3`, `quotes`, `thumb`, `stop`, `handsup`, `hello`, `idea`, `pump`, `hips`, `scratch`, `clap`, `beg`, `shh`, `facepalm`, `chinrub`. Prefer the gesture, which times itself and puts the arms back.
+**Twenty bigger expressions, added 2026-11-26 and not yet reviewed by the user.** They use layers the first 24 do not have: tears, a sweat drop, a blush, a colour over the face, eyes that are not dots, and a small mark beside the head. `teary` (one tear, trembling lip), `crying` (streams, mouth open), `embarrassed` (blush, eyes away), `nervous` (sweat, gritted teeth), `relieved` (eyes closed, sweat), `scared` (pale, wide eyes), `furious` (red face, an anger mark), `disgusted`, `sick` (green), `pout`, `innocent` (looking up, lips pursed), `cheeky` (tongue out, one eye shut), `proud`, `excited` (stars in the eyes), `smitten` (hearts), `confused` (a question mark), `dizzy` (spirals), `dazed` (crosses, tongue out), `yawn`, `asleep` (zzz). These are cartoon faces for a clear story moment: a child whose ice cream fell, a boss who has had enough. On an ordinary line they are the "faces too big" fault. Like `wink`, the ones with closed or drawn eyes (`relieved`, `asleep`, `dizzy`, `dazed`, `smitten`, `excited`, `cheeky`, `yawn`, `crying`) should be held briefly with `acting`, not worn through a long line. Mouth lines are dark, so `pout` and `teary` read weakly on very dark skin; use a close framing.
+
+**Poses for gestures.** Each stock gesture is built from arm poses that can also be used directly as a `pose`: `count1`, `count2`, `count3`, `quotes`, `thumb`, `stop`, `handsup`, `hello`, `idea`, `pump`, `hips`, `scratch`, `clap`, `snapready`, `snapped`, `beg`, `shh`, `facepalm`, `chinrub`. Prefer the gesture, which times itself and puts the arms back.
 
 **Poses** (`pose`): `rest`, `offer` (open palm up), `self` (points at own chest), `wave` (low flick: go on then), `shrug`, `thinker` (fist under chin), `point` (at someone), `temple` (rubbing it), `pinch` (bridge of nose), `phone` (lifts a phone to look at it), `sip` (from a mug), `cross` (arms crossed). `phone` and `sip` bring their own prop, so do not use them on a character whose file already `holds` one. Standing only: `pockets`. Seated only: `type`.
 
@@ -387,6 +497,30 @@ Two people of very different `height` can do these, but the taller one reaches d
 - **Keep lines short.** Under about fifteen words each. Long lines hold one framing for too long.
 - **Keep faces small.** `neutral`, `serene`, `skeptical`, `sideeye`, `thinking`, `smug` and `bored` carry most lines. `shocked`, `surprised`, `laugh` and `wink` read as unnatural on an ordinary line; a viewer flagged both a wide-eyed reaction and a wink in the first long sketch. Use them once, where the script clearly calls for it.
 - **Keep sketches short.** Four to ten shots and under a minute is the range with the most testing. The longest rendered so far is 104 seconds in five scenes.
+
+<a id="a-sitcom-camera"></a>
+
+**Bodies turn with heads (2026-12-10).** When someone looks at another person the torso, arms and feet now turn with the head: the shirt front and tie slide toward the side faced, that flank is shaded and the shoulders narrow. It is a three-quarter turn of one drawing, not a profile. Nothing needs writing for it.
+
+**Leave the foreground head out unless asked.** A director read the over-the-shoulder head (`shoulder`) as a third character in the room. Use cross-angle singles without it by default.
+
+**Dress the room.** The same director found a tidy office empty: "the props need a lot more details, like a lot more". A custom backdrop should carry dozens of period things on the walls, desk and floor, not five.
+
+**Showing software on screen (2026-12-11).** A director found a held screenshot too thin: "follow a typical software demo style. Zoom ins, highlights". Sitcom Studio's cut sheet has a `Demo` field for this (zoom, labelled spotlight box, pointer click, corner title, change of screenshot; see `docs/rough-engine.md`). Time each step to the word it illustrates, one idea per second at most, and use real screenshots with real content.
+
+**Hands, cups and desks (2026-12-11).** A director asked to "make sure the hands and cup are realistic". A ball with a thumb does not read as a hand: draw a palm with knuckles and visible fingers, and when a hand holds a cup, put the thumb behind the cup and wrap the fingers round its front, with the cup upright. For two people "sitting in front of a laptop and working", seat them side by side behind one desk, camera front on, with the desk and laptops drawn over them; cut to an angled close-up whenever someone speaks. A long sarcastic list plays best as one unbroken shot with a slow push in. Keep reactions small: the same director found an eye-roll "too much" and asked to tone it down.
+
+**Plain faces, plain rooms (2026-12-11).** The same director, on the next pass: no star eyes, no tongues out, no speech or thought marks beside a head, no pointed fingers unless the line needs one, and no hands scratching heads. A room tilted to fake a camera angle "looks crooked and stretched out": keep the room straight and turn the person instead. Two close-ups of the same speaker back to back read as "sudden cuts": keep them in one shot. When a costume piece goes on, show the hand putting it on.
+
+## A sitcom camera
+
+A first draft with one backdrop was called "very straight on" by the user (2026-12-10): every shot is the same flat drawing cropped, so it looks like a webcam pointed at a wall. A multi-camera sitcom has a centre camera and two side cameras that shoot across the set. The tool has one camera angle, so draw the room three times and give each shot the drawing for its camera:
+
+- **Master:** a three-wall set seen from a little above: side walls angling in, floor lines meeting at a point, more floor in view. Use it for every `wide` and two-person `group`.
+- **One side-camera backdrop per person:** the wall behind them drawn at an angle (lines meeting at a point off one side of the frame), with their props kept within about 240 units of where they stand, or a `medium` crops them out. Use it for that person's `medium` and `close`.
+- **Scenes do the switching.** Each run of shots from one camera is a scene with that backdrop. In a side-camera scene, place the subject near x 480 and the other person out of frame (`"x": 1400` or `"x": -440`) so heads still turn toward them, and add `shoulder` to the mediums.
+
+Bodies stay front-on; only heads turn. The foreground head does most of the work in a single, and the angled background is subtle once the camera is tight.
 
 ## Checklist for the contact sheet
 
@@ -499,7 +633,7 @@ Steps for either one:
 
 On ElevenLabs' free plan, voices from its Voice Library are refused (error 402); use its premade voices. The free plan also carries no commercial licence, which matters for a video that promotes something. Say both before a paid run on a free account.
 
-ElevenLabs was first run end to end on 2026-11-12: a 53 character test line, then two sound effects. Delivery cues were not read aloud. Whether a cue changes the delivery has not been judged by ear. Sarvam has not been run; only its refusals (no key, no voice, no cap, an unignored key file) were tested. In a new project treat the first paid run as a test: one short line first, then check the charge and the recording's length.
+ElevenLabs was first run end to end on 2026-11-12: a 53 character test line, then two sound effects. Delivery cues were not read aloud. Whether a cue changes the delivery has not been judged by ear. Sarvam was first run on 2026-11-19 (`bulbul:v4-flash`): six one-line tests, then a 45-line Tamil and English stand-up sketch, 2,168 characters in all, about ₹2.17, with no errors. For Tamil set `"language": "ta-IN"` and a Tamil persona (`aravind_ta_ads`, `aravind_ta_suspense`, `gokul_ta_narration`, `vijay_ta_narration`; Sarvam gives no gender or description). Sarvam's own guidance is to write Tamil words in Tamil script and English words in English letters, not romanised Tamil: the romanised test take ran 5.3 s against 4.2 s for the same line in Tamil script, and the user chose the Tamil-script take by ear. Captions show the line as written, so Tamil script appears on screen; it draws correctly. A gesture's `"on"` word must then be the word as written in Tamil script. Three takes in that sketch were on the `LISTEN` list for slow delivery; they have not been checked by ear yet. In a new project treat the first paid run as a test: one short line first, then check the charge and the recording's length.
 
 **Lip sync.** A mouth that is shut while the voice is loud, or moving in a silence, is the first thing that makes a video look amateur. Every render prints a `LIP SYNC` line and keeps the detail in `run.json` under `lipSync`:
 

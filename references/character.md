@@ -38,12 +38,17 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | `strand` | Thin highlight lines in the hair. Only `swept`, `part` and `unkempt` draw them. | hex (a lighter tone of `hair`) |
 | `temple` | A few grey streaks at the sideburn | hex (none) |
 | `head` | Head half-width and half-height | two numbers from 40 to 70 (`[49, 60]`) |
-| `glasses` | Glasses | `rimless`, `thick`, `steel` (none) |
+| `glasses` | Glasses. `shades` are sunglasses: the eyes do not show through them, so most expressions are lost. | `rimless`, `thick`, `steel`, `round`, `shades`, `ar` (see-through augmented-reality lenses, 2026-11-27) (none) |
 | `beard` | Facial hair, in the hair colour. `full` covers the lower face and leaves a patch of skin round the mouth so the mouth still reads. `stubble` is the same area in close dots. `goatee` is the chin only. | `full`, `goatee`, `stubble` (none) |
 | `moustache` | A moustache, with or without a beard | `true` (off) |
-| `hat` | Headwear over the hair. A `cap` has its peak on the side they face. | `beanie`, `cap` (none) |
-| `hatColour` | The hat's colour | hex (`#4a5a6a`) |
-| `height` | How tall they are. The whole figure is drawn larger or smaller with its feet on the same floor. People sitting at the `table` are all drawn the same size. | 0.8 (short) to 1.2 (tall) (`1`) |
+| `hat` | Headwear over the hair. A `cap` has its peak on the side they face. A `headscarf` covers the hair, ears and neck and leaves the face open, so `style` is not drawn. `sunhat` is any wide-brimmed hat. | `beanie`, `cap`, `turban`, `headscarf`, `hardhat`, `chef`, `sunhat`, `headband`, `party` (none) |
+| `hatText`, `hatTextColour` | Up to three letters or digits on the front of a `cap`, such as `"VC"`, and their colour (white). Added 2026-12-10 for a hat the script names; it reads in a `medium` or `close`, not in a `wide`. Nobody can put a hat on: write a second character file that wears it and change to that character across a cut or a scene. | text, hex (none) |
+| `hatColour` | The hat's colour | hex (slate `#4a5a6a`; a `hardhat` is yellow, a `chef` hat white, a `sunhat` straw, a `party` hat and `headband` red) |
+| `kind` | `robot` gives a box head with bolts for ears and an antenna, no hair or nose, and a panel of lights on the chest. `skin` is the metal, `inner` the panel and `accent` the antenna and bolts. Added 2026-11-27 for agents: `screen` is a monitor head whose face is lit on a dark plate; `visor` is a smooth shell with a dark band where the eyes glow (the mouth stays dark on the shell); `orb` is a glossy ball floating over a ring of light instead of a neck. For these three, `glow` is the colour of the lit eyes and mouth, `plate` the dark behind them, and `hair` colours the brows, so set `hair` to the `glow` colour on a `screen` or `orb`. Any character can also take `halo` (a ring over the head) and `core` (a lit spot on the chest). Faces, mouths, hands and poses are the shared ones. | `person`, `robot`, `screen`, `visor`, `orb` (`person`) |
+| `age` | `child` and `teen` draw a larger head for the body and default to a shorter `height` (0.66 and 0.9). `elder` adds lines beside the mouth and eyes and defaults to 0.95. Combine `elder` with grey hair, glasses and the `cane` prop. | `child`, `teen`, `adult`, `elder` (`adult`) |
+| `height` | How tall they are. The whole figure is drawn larger or smaller with its feet on the same floor. People sitting at the `table` are all drawn the same size. | 0.55 (a small child) to 1.25 (very tall) (`1`, or by `age`) |
+| `lashes`, `freckles`, `wrinkles` | Small marks on the face | `true` (off) |
+| `earrings`, `necklace`, `bindi` | Jewellery, each a colour | hex (none) |
 | `tiredEyes` | A small line under each eye | `true` (off) |
 | `top` | Main clothing colour | hex (`#6d7c8b`) |
 | `front` | What the top is | `tee`, `shirt`, `open`, `hoodie` (`tee`) |
@@ -53,21 +58,48 @@ Colours are six-digit hex, like `#7d8449`. Each fill has an edge colour named `<
 | `lanyard` | An ID badge on a `shirt` | `true` (off) |
 | `headphones` | Headphones round the neck | `true` (off) |
 | `sleeve` | How far the sleeve runs down the arm | 0.2 (short) to 1 (wrist) (`0.92`) |
+| `long` | How far the top hangs below the hip: a long coat, lab coat, kurta or tunic. An `open` top parts at the front. Not drawn on someone sitting. | 0 to 1 (`0`) |
+| `tie` | A tie, on a `shirt` or `open` top. With a dark `open` top it reads as a suit. | hex (none) |
+| `stripes` | Stripes across the top, in this colour | hex (none) |
+| `vest`, `hiVis` | A sleeveless vest over the top, in this colour; `hiVis` adds reflective bands | hex, `true` (none) |
+| `apron` | An apron over the top | hex (none) |
+| `scarf` | A scarf at the neck with one end hanging | hex (none) |
+| `bottom` | What is worn below the hip. A `dress` takes the `top` colour; `skirt` and `shorts` take `legs`. | `trousers`, `shorts`, `skirt`, `dress` (`trousers`) |
+| `hem` | How far a skirt or dress falls | 0 (short) to 1 (ankle) (`0.35`) |
+| `tights` | Leg colour under shorts, a skirt or a dress, in place of bare skin | hex (none) |
 | `waist` | Body width | 44 to 66 (`54`) |
 | `paunch` | A slight belly | 0 to 8 (`0`) |
-| `legs` | Trouser colour | hex (`#4a4f5c`) |
+| `legs` | Trouser, shorts or skirt colour | hex (`#4a4f5c`) |
 | `shoe` | Shoe colour | hex (`#3a332f`) |
 | `resting` | The face they wear when nothing else is directed | any expression (`neutral`) |
-| `holds` | Something always in their hand, set separately for standing and seated. For something held in one scene only, use `holding` in the sketch instead. | `{ "standing": "mug" }`, `{ "seated": "pen" }` or both keys. Things: `phone`, `mug`, `pen`, `book`, `clipboard`, `mic`, `cup`, `glass`, `bottle`, `tablet`, `folder`, `sandwich`, `apple`, `pizza`, `gift`, `flowers`, `remote`, `keys`, `card`, `trophy`, `sign` |
+| `holds` | Something always in their hand, set separately for standing and seated. For something held in one scene only, use `holding` in the sketch instead. | `{ "standing": "mug" }`, `{ "seated": "pen" }` or both keys. Things (69; `options props <id>` draws them all): `phone`, `mug`, `pen`, `book`, `clipboard`, `mic`, `cup`, `glass`, `bottle`, `tablet`, `folder`, `sandwich`, `apple`, `pizza`, `gift`, `flowers`, `remote`, `keys`, `card`, `trophy`, `sign`, and from 2026-11-26: `laptop`, `newspaper`, `letter`, `cash`, `box`, `umbrella`, `broom`, `balloon`, `wrench`, `hammer`, `paintbrush`, `spatula`, `pan`, `tray`, `cake`, `icecream`, `burger`, `donut`, `popcorn`, `wine`, `camera`, `megaphone`, `magnifier`, `torch`, `flask`, `controller`, `ball`, `bat`, `racket`, `guitar`, `teddy`, `plant`, `bulb`, `candle`, from 2026-11-27 for a future world: `holophone`, `holotablet`, `hologram`, `futurecup`, `scanner`, `pass`, `battery`, `chip`, `parcel`, and five carried with the arm down: `briefcase`, `bag`, `suitcase`, `cane`, `cable` |
 | `voice` | Their voice, one entry per engine you use. The `say` name must match a name from `sketch.mjs voices` exactly. | `{ "say": "Daniel", "openvoice": "EN-BR", "elevenlabs": "<voice id>", "sarvam": "<speaker>" }` |
 
-`front` in practice: `tee` is a plain top. `shirt` adds a button line. `open` is a jacket, cardigan or overshirt over an inner tee. `hoodie` adds a hood, pocket and drawstrings. Every top ends at the hip, so a long coat comes out as a jacket.
+`front` in practice: `tee` is a plain top. `shirt` adds a button line. `open` is a jacket, cardigan or overshirt over an inner tee. `hoodie` adds a hood, pocket and drawstrings. A top ends at the hip unless `long` is set.
+
+**Types of character, as recipes** (2026-11-26; drawn and checked by the agent, not yet reviewed by the user). Each is a few fields on the ordinary file, and they combine:
+
+| Type | Fields |
+| --- | --- |
+| Suit | `"front": "open"`, a dark `top`, white `inner`, `"tie": "#c9433a"` |
+| Dress | `"bottom": "dress"`, `"hem": 0.4`; a gown is `"hem": 1` |
+| Skirt suit | `"front": "open"`, `"bottom": "skirt"`, `legs` the same colour as `top`, `"tights"` |
+| Doctor or scientist | `"front": "open"`, white `top`, `"long": 0.55`, `"holds": { "standing": "clipboard" }` |
+| Chef | `"hat": "chef"`, white `shirt`, `"apron"` |
+| Builder | `"hat": "hardhat"`, `"vest": "#f08a24"`, `"hiVis": true` |
+| Kurta or tunic | `"front": "tee"` or `"shirt"`, `"long": 0.5` to `0.6`, pale `legs` |
+| Child | `"age": "child"`, `"bottom": "shorts"` or a short `dress` |
+| Grandparent | `"age": "elder"`, grey `hair`, `"glasses": "round"`, a `scarf`, `"holds": { "standing": "cane" }` |
+| Robot | `"kind": "robot"`, grey `skin`, `"head": [52, 52]`, `"accent"` |
+| Monitor-head agent | `"kind": "screen"`, pale `skin`, `"head": [58, 50]`, `glow` and `hair` the same light colour, a dark `plate`, a `core` |
+| Visor agent | `"kind": "visor"`, pale `skin`, `"head": [50, 58]`, a dark `plate`, a bright `glow` |
+| Floating orb agent | `"kind": "orb"`, dark `skin`, `"head": [52, 52]`, `glow`, `hair` and `halo` the same warm colour |
 
 A character who `holds` something keeps it in the gesturing hand in every pose. So `offer` holds the phone up, which reads well, and the `phone` and `sip` poses are for characters who do not already hold that prop.
 
 ## The starters
 
-`starter-cast.json` in the skill folder holds twelve characters: Zoe (afro), Mei (bob, glasses), Lena (long with a fringe), Nora (shoulder length), Tess (ponytail), Kofi (flat top), Raj (stubble), Walt (balding, grey, glasses), Theo (centre part), Kai (spiky, headphones), Pippa (pigtails) and Omar (receding, greying). `sketch.mjs starters` draws them in a row as `characters/starters.png`; `starters <id>` or `starters all` copies them in and never overwrites a file that is already there. They are examples of telling people apart by outline first: different hair shape, then height and build, then facial hair, then top colour. Their heights run from 0.88 to 1.12. `options face <id>` draws every beard, moustache and hat on a character, the way `options hair <id>` does for hair.
+`starter-cast.json` in the skill folder holds 26 characters. The first twelve are everyday adults: Zoe (afro), Mei (bob, glasses), Lena (long with a fringe), Nora (shoulder length), Tess (ponytail), Kofi (flat top), Raj (stubble), Walt (balding, grey, glasses), Theo (centre part), Kai (spiky, headphones), Pippa (pigtails) and Omar (receding, greying). Eleven added on 2026-11-26 show the newer types: Priya (dress), Grace (skirt suit), Amira (headscarf, long tunic), Harpreet (turban, beard), Nana (grandmother), Milo (child), Dev (suit, sunglasses), Dr. Okafor (doctor), Gino (chef), Bea (builder) and Bolt (robot). Three added on 2026-11-27 are agents for a future world: Pixel (monitor head, mint face), Vee (visor, lilac eyes) and Orbit (floating orb, amber face and halo). No two share a head outline (hair shape, headwear, or a machine's head) or a top colour. `sketch.mjs starters` draws them in a row as `characters/starters.png`; `starters <id>` or `starters all` copies them in and never overwrites a file that is already there. They are examples of telling people apart by outline first: different hair shape, then height and build, then facial hair, then top colour. Their heights run from 0.88 to 1.12. `options face <id>` draws every beard, moustache and hat on a character, the way `options hair <id>` does for hair.
 
 ## The look, and why
 
@@ -110,4 +142,4 @@ Open `characters/<id>.sheet.png` and check each of these. They all caught real f
 
 ## What a file cannot change
 
-Hair styles, expressions, poses, hands and props are shared tables in `scripts/cutout-draw.mjs`. A new entry there is available to every character. Add one only when the user asks for it, then redraw every sheet to check that nothing else moved.
+Hair styles, expressions, poses, hands, props, headwear and clothing parts are shared tables and code in `scripts/cutout-draw.mjs`; rooms and placeable things are in `scripts/cutout-sets.mjs`. A new entry there is available to every character. Add one only when the user asks for it, then redraw every sheet to check that nothing else moved.

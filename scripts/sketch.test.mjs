@@ -153,10 +153,15 @@ test('a stock reaction plays once, puts the face back, and the shot waits for it
 
 test('every stock reaction is described, uses known faces and poses, and fits its length', () => {
   const sketch = (name) => ({ cast: ['ann', 'ben'], shots: [{ frame: 'medium', on: 'ann', acting: [{ who: 'ann', at: 0.2, react: name }] }] });
-  assert.ok(Object.keys(REACTIONS).length >= 30);
+  assert.ok(Object.keys(REACTIONS).length >= 50);
+  // A big face is never where a reaction starts from rest or ends: it is reached and left through a calmer one,
+  // except the two frights that have to land at once.
+  const BIG_FACES = ['crying', 'furious', 'smitten', 'excited', 'dizzy', 'yawn', 'asleep', 'cheeky', 'sick'];
+  for (const [name, item] of Object.entries(REACTIONS)) { const faces = item.steps.map(([, change]) => change.face).filter(Boolean);
+    assert.ok(!BIG_FACES.includes(faces[0]) && !BIG_FACES.includes(faces.at(-1)), `${name} starts or ends on a big face`); }
   for (const [name, item] of Object.entries(REACTIONS)) {
     assert.match(name, /^[a-z]+(-[a-z]+)*$/, name);
-    assert.ok(item.note && item.group && ['mild', 'medium'].includes(item.size), name);
+    assert.ok(item.note && item.group && ['mild', 'medium', 'big'].includes(item.size), name);
     const plan = compile(sketch(name), specs, {});   // check() inside refuses an unknown face, pose or action
     assert.ok(plan.frames / plan.fps >= 0.2 + item.seconds, `${name} is cut short`);
     assert.equal(plan.cuts[0].beats.filter((beat) => beat.id === 'ann' && beat.action === 'pose').at(-1)?.arg ?? 'rest', 'rest', `${name} leaves a pose up`);
@@ -266,11 +271,14 @@ test('every hair style draws from the front, three-quarter, side and behind', ()
   }
 });
 
-test('the starter cast is valid, and no two starters share a hair shape or a top colour', () => {
+test('the starter cast is valid, and no two starters share an outline or a top colour', () => {
   const cast = JSON.parse(readFileSync(new URL('../starter-cast.json', import.meta.url), 'utf8'));
   assert.ok(cast.length >= 12);
   for (const item of cast) { const spec = character(item, `${item.id}.json`); assert.ok(spec.description && hairStyles[spec.style], item.id); assert.match(createCast({ one: spec }).one.standing(0.3), /^</); }
-  for (const field of ['id', 'style', 'top', 'name']) assert.equal(new Set(cast.map((item) => item[field])).size, cast.length, `two starters share a ${field}`);
+  // What tells people apart first is the outline of the head: the hair shape, or the headwear over it, or a machine's head.
+  const outline = (item) => (item.kind && item.kind !== 'person' ? item.kind : item.hat ?? item.style);
+  assert.equal(new Set(cast.map(outline)).size, cast.length, 'two starters share a head outline');
+  for (const field of ['id', 'top', 'name']) assert.equal(new Set(cast.map((item) => item[field])).size, cast.length, `two starters share a ${field}`);
 });
 
 test('a gesture lands on its word, puts the arms back, and every stock gesture draws', () => {
@@ -290,6 +298,55 @@ test('a gesture lands on its word, puts the arms back, and every stock gesture d
   }
   assert.match(compile({ cast: ['ann'], shots: [{ lines: [{ ...line, gesture: 'shh' }] }] }, specs, {}).warnings.join(), /covers ann's mouth/);
   assert.throws(() => check({ cast: ['ann'], shots: [{ lines: [{ ...line, gesture: { name: 'air-quotes', on: 'banana' } }] }] }, specs), /not in the line/);
+});
+
+test('a finger snap can carry its sound on the release frame, then restores the hand', () => {
+  const gesture = { name: 'finger-snap', sound: { file: 'sfx/snap.wav', volume: 0.7 } };
+  const plan = compile({ cast: ['ann'], shots: [{ hold: 0.8 }, { acting: [{ who: 'ann', at: 0.61, gesture }] }] }, specs, {});
+  const cut = plan.cuts[1], poses = cut.beats.filter((beat) => beat.action === 'pose');
+  assert.deepEqual(poses.map((beat) => beat.arg), ['snapready', 'snapped', 'rest']);
+  const frames = poses.map(({ at }) => cut.from + Math.round(at * plan.fps));
+  assert.equal(frames[1] - frames[0], 10);
+  assert.deepEqual(plan.sounds, [{ file: 'sfx/snap.wav', volume: 0.7, at: frames[1] / plan.fps, from: cut.id, length: null }]);
+  assert.ok(cut.to >= frames[2] + 8);
+  const invalid = (g) => check({ cast: ['ann'], shots: [{ lines: [{ ...line, gesture: g }] }] }, specs);
+  assert.throws(() => invalid({ ...gesture, name: 'please' }), /only finger-snap/);
+  assert.throws(() => invalid({ ...gesture, sound: { file: 'click', at: 1 } }), /plays on release/);
+});
+
+test('sketch motions follow the line clock, work on silent shots and leave speech intact', async () => {
+  const motion = { name: 'palm-lift', on: 'three' };
+  const sketch = { cast: ['ann'], shots: [{ lines: [{ ...line, pose: 'beg', motion }] }, { acting: [{ who: 'ann', at: 0.4, motion: 'exhale' }] }] };
+  const plan = compile(sketch, specs, { 's01-l01': { duration: 4 } });
+  const [cue, sigh] = plan.cuts.map((cut) => cut.beats.find((beat) => beat.action === 'motion'));
+  assert.equal(cue.strength, 'subtle');
+  assert.ok(Math.abs(cue.at - (0.5 + 4 * line.say.indexOf('three') / line.say.length - 0.12)) < 1e-6);
+  assert.equal(sigh.arg, 'exhale');
+  assert.ok(plan.cuts[1].to - plan.cuts[1].from >= 38 + Math.round(0.4 * plan.fps));
+  assert.equal(plan.lines[0].text, line.say);
+  assert.match(await readable('/nonexistent', sketch), /subtle palm-lift on "three"/);
+  for (const bad of ['unknown', { ...motion, on: 'absent' }, { ...motion, strength: 'huge' }, { ...motion, at: 0 }])
+    assert.throws(() => check({ cast: ['ann'], shots: [{ lines: [{ ...line, motion: bad }] }] }, specs), /motion/);
+});
+
+test('a walk across a shot keeps its arrival mark in the next shot without altering the first', () => {
+  const walk = { to: 720, seconds: 2.5 };
+  const plan = compile({ cast: [{ id: 'ann', x: 260 }], shots: [
+    { acting: [{ who: 'ann', at: 0.2, walk }] }, { frame: 'medium', lines: [line] },
+  ] }, specs, {});
+  const [wide, next] = plan.cuts;
+  assert.equal(wide.cast.ann.x, 260);
+  assert.equal(next.cast.ann.x, 720);
+  const move = wide.beats.find((beat) => beat.action === 'walk');
+  assert.equal(move.arg.to, 460);
+  assert.equal(move.arg.frames, 60);
+  assert.ok(wide.to >= Math.round(0.2 * plan.fps) + 60);
+  const draw = createScene({ timeline: plan, kits: createCast(plan.cutout.cast) });
+  for (const at of [0, wide.to - 1, next.from, 24]) assert.doesNotMatch(draw.frame(at), /NaN|undefined|Infinity/);
+  const invalid = (props, set = 'plain') => compile({ set, cast: ['ann'], shots: [{ lines: [{ ...line, walk, ...props }] }] }, specs, {});
+  assert.throws(() => invalid({}, 'table'), /standing/);
+  assert.throws(() => invalid({ exit: 'right' }), /one walk/);
+  assert.throws(() => invalid({ walk: { ...walk, seconds: -1 } }), /seconds/);
 });
 
 test('people walk in, stay out once they have left, and two people can share a moment', () => {
@@ -432,4 +489,42 @@ test('a subtitle file holds the same screens as the drawn captions, in order, wi
   const named = captionCues({ lines, names: { ann: 'Ann' }, setting: captionSetting('bar'), fps: 24 });
   assert.match(named[0].text, /^Ann: /);
   assert.match(srt(short), /^1\n00:00:01,000 --> 00:00:0\d,\d{3}\nNobody/);
+});
+
+// ---- The 2026-11-26 expansion: more faces, character types, props, places, things, light and weather ----
+test('every expression, hair, hat, bottom and held thing draws on every kind of character', async () => {
+  const { expressions, hanging } = await import('./cutout-draw.mjs');
+  const sound = (svg) => { assert.ok(!/NaN|undefined|null/.test(svg), 'a drawing has a missing number in it'); return svg; };
+  const kinds = [{ id: 'plain' }, { id: 'kid', age: 'child', bottom: 'shorts' }, { id: 'gran', age: 'elder', bottom: 'skirt', hem: 0.8, scarf: '#d9a441' },
+    { id: 'bot', kind: 'robot' }, { id: 'wrap', hat: 'headscarf', long: 0.5 }, { id: 'coat', front: 'open', long: 0.6, tie: '#c9433a', bottom: 'dress' },
+    { id: 'vest', vest: '#f08a24', hiVis: true, apron: '#3a3d44', stripes: '#ffffff', necklace: '#f0c94a', earrings: '#f0c94a', lashes: true, freckles: true, bindi: '#c9433a', glasses: 'shades' }];
+  for (const raw of kinds) {
+    const spec = character(raw, `${raw.id}.json`), kit = createCast({ a: spec }).a;
+    for (const look of Object.keys(expressions)) for (const turn of [-1, 0, 0.6]) sound(kit.head({ turn, look, mouth: expressions[look].mouth }));
+    for (const prop of Object.keys(props)) sound(kit.figure({ ...poseOf(hanging.has(prop) ? 'rest' : 'carry', true), prop, standing: true }));
+    sound(kit.figure({ ...poseOf('rest', false), standing: true, sitting: true })); sound(kit.standing(0.5)); sound(kit.behind());
+  }
+  for (const hat of ['beanie', 'cap', 'turban', 'headscarf', 'hardhat', 'chef', 'sunhat', 'headband', 'party']) sound(createCast({ a: character({ id: 'a', hat }, 'a.json') }).a.standing(0.4));
+  assert.ok(Object.keys(expressions).length >= 44 && Object.keys(props).length >= 59);
+  assert.equal(character({ id: 'kid', age: 'child' }, 'kid.json').height, 0.66);
+  assert.throws(() => character({ id: 'a', bottom: 'kilt', hat: 'crown', age: 'old', kind: 'dragon', hem: 3 }, 'a.json'), /bottom[\s\S]*hat|hat[\s\S]*bottom/);
+});
+
+test('every place draws, and things, light and weather reach the frame', async () => {
+  const { builtIn, things, wash, lights } = await import('./cutout-sets.mjs');
+  assert.ok(Object.keys(builtIn).length >= 31 && Object.keys(things).length >= 40);
+  for (const [name, thing] of Object.entries(things)) assert.ok(!/NaN|undefined/.test(thing.draw()), `${name} has a missing number`);
+  for (const set of ['beach', 'street', 'stage', 'train', 'lab', 'stall']) {
+    const plan = compile({ set, light: 'night', weather: 'rain', things: [{ what: 'plant', x: 880 }, { what: 'desk', x: 480 }], cast: ['ann', 'ben'], shots: [{ frame: 'wide', lines: [line] }] }, specs, {});
+    const svg = createScene({ timeline: plan, kits: createCast(plan.cutout.cast) }).frame(3);
+    assert.ok(!/NaN|undefined/.test(svg), `${set} has a missing number`);
+    assert.ok(svg.includes('mix-blend-mode:multiply'), 'the night wash is over the frame');
+    assert.ok(svg.includes('translate(880 404)') && svg.includes('translate(480 506)'), 'a back thing stands at the wall and a front thing near the camera');
+    assert.ok(svg.indexOf('translate(480 506)') > svg.indexOf('translate(880 404)'));
+  }
+  assert.equal(wash('day'), ''); assert.ok(Object.keys(lights).includes('evening'));
+  assert.notEqual(wash(undefined, 'rain', 1), wash(undefined, 'rain', 2), 'rain moves with the clock');
+  assert.throws(() => check({ set: 'beach', light: 'noon', weather: 'fog', things: [{ what: 'dragon', x: 1 }, { what: 'plant' }], cast: ['ann'], shots: [{ frame: 'wide', lines: [line] }] }, specs), /light[\s\S]*weather[\s\S]*things\[0\][\s\S]*things\[1\]/);
+  const seated = compile({ set: 'train', cast: [{ id: 'ann', sit: true }, { id: 'ben', sit: true }], shots: [{ frame: 'wide', lines: [line] }] }, specs, {});
+  assert.ok(Object.values(seated.cuts[0].cast).every((mark) => mark.sit), 'the train bench seats people');
 });
