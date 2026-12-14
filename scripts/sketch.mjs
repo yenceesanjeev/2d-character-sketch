@@ -30,6 +30,7 @@
 //          --retake <line id>[,<line id>]   record those lines again with the same words; the earlier takes go to voice/rejected/
 //          --captions bar|box|outline|pop|auto|off   caption every line in that style (overrides the sketch)
 //          --face <expression> --pose <pose> --frame wide|medium|close --set <room>   (say only)
+import { renderPicture } from './frame-cache.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
@@ -44,7 +45,7 @@ import { CAPTION_STYLES, captionCues, captionSetting, captionSvg, srt } from './
 // The standalone sketch still has an explicitly directed one-wink routine.
 const createCast = specs => makeCast(specs, { allowWinks: true });
 const HERE = dirname(fileURLToPath(import.meta.url));
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const sha = (input) => createHash('sha256').update(input).digest('hex');
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -1212,23 +1213,11 @@ async function build(workspace, sketch, name, options) {
   }
   await writeFile(join(out, 'contact-sheet.png'), await png(`<svg xmlns="http://www.w3.org/2000/svg" width="${sheetSize[0]}" height="${sheetSize[1]}"><rect width="100%" height="100%" fill="#f7f1e6"/>${tiles}</svg>`));
 
-  // Every frame, eight at a time, straight into FFmpeg.
   const picture = join(out, 'picture.mp4'), output = join(out, 'sketch.mp4'), duration = plan.frames / FPS;
-  const encoder = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), picture],
-    { stdio: ['pipe', 'ignore', 'pipe'] });
-  let complaint = '';
-  encoder.stderr.on('data', (chunk) => { complaint += chunk; });
-  const closed = new Promise((done, fail) => {
-    encoder.once('error', (error) => fail(error.code === 'ENOENT' ? new Error(`"ffmpeg" is not installed. ${INSTALL.ffmpeg}`) : error));
-    encoder.once('close', (code) => (code === 0 ? done() : fail(new Error('FFmpeg could not encode the frames: ' + complaint.slice(0, 300)))));
+  const work = await renderPicture({
+    svgAt: frame, frames: plan.frames, cuts: plan.cuts, picture, cache: join(out, 'frame-cache'), run,
   });
-  encoder.stdin.on('error', () => {});
-  for (let first = 0; first < plan.frames; first += 8) {
-    const batch = await Promise.all(Array.from({ length: Math.min(8, plan.frames - first) }, (_, i) => png(frame(first + i))));
-    for (const image of batch) if (!encoder.stdin.write(image)) await new Promise((drained) => encoder.stdin.once('drain', drained));
-  }
-  encoder.stdin.end();
-  await closed;
+  console.log(`Picture: ${work.drawn} frames drawn, ${work.reused} reused.`);
 
   const talking = plan.lines.filter((line) => line.wav);
   if (talking.length || effects.length) {
@@ -1262,7 +1251,7 @@ async function build(workspace, sketch, name, options) {
   const subtitles = join(out, 'captions.srt'), cues = captionCues({ lines: plan.lines, names, setting, fps: FPS });
   if (cues.length) await writeFile(subtitles, srt(cues)); else await rm(subtitles, { force: true });
   await writeFile(join(out, 'run.json'), JSON.stringify({ sketchSha256: sha(JSON.stringify(sketch)), toolSha256: sha(await readFile(fileURLToPath(import.meta.url))),
-    frames: plan.frames, duration, size, captions: setting, scenes: stages.length, cuts: plan.cuts.length, lines: plan.lines.length, voicedLines: talking.length, sounds: effects.length, voice: receipt, listen, lipSync: sync, warnings: plan.warnings, streams }, null, 2) + '\n');
+    frames: plan.frames, framesDrawn: work.drawn, framesReused: work.reused, duration, size, captions: setting, scenes: stages.length, cuts: plan.cuts.length, lines: plan.lines.length, voicedLines: talking.length, sounds: effects.length, voice: receipt, listen, lipSync: sync, warnings: plan.warnings, streams }, null, 2) + '\n');
   console.log(`${stages.length > 1 ? `${stages.length} scenes, ` : ''}${plan.cuts.length} shot(s), ${plan.lines.length} line(s),${effects.length ? ` ${effects.length} sound(s),` : ''} ${duration.toFixed(1)} s, voice: ${engine}` +
     (engine === 'none' ? '' : ` (${receipt.generated} new, ${receipt.reused} reused${receipt.recovered ? `, ${receipt.recovered} from replies already paid for` : ''}${receipt.characters ? `, ${receipt.characters} characters sent` : ''}${receipt.credits ? `, ${receipt.credits} credits charged` : ''})`));
   for (const warning of plan.warnings) console.log(`warning: ${warning}`);

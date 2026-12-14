@@ -528,3 +528,19 @@ test('every place draws, and things, light and weather reach the frame', async (
   const seated = compile({ set: 'train', cast: [{ id: 'ann', sit: true }, { id: 'ben', sit: true }], shots: [{ frame: 'wide', lines: [line] }] }, specs, {});
   assert.ok(Object.values(seated.cuts[0].cast).every((mark) => mark.sit), 'the train bench seats people');
 });
+
+test('extending an earlier hold preserves the following performance and weather', () => {
+  const following = (hold) => {
+    const plan = compile({ set: 'park', weather: 'rain', cast: ['ann'], shots: [
+      { frame: 'wide', hold }, { frame: 'medium', hold: 2.5, acting: [{ who: 'ann', at: 0.4, motion: 'nod-once' }] },
+    ] }, specs, {});
+    const scene = createScene({ timeline: plan, kits: createCast(plan.cutout.cast) });
+    const { from, to } = plan.cuts[1];
+    const frames = Array.from({ length: to - from }, (_, at) =>
+      scene.frame(from + at).replace(/((?:id="|url\(#|href="#)[a-z]+)\d+/g, '$1'));
+    return { from, frames };
+  };
+  const short = following(1), long = following(2);
+  assert.equal(long.from - short.from, 24);
+  assert.deepEqual(long.frames, short.frames);
+});

@@ -169,6 +169,10 @@ node scripts/sketch.mjs render sketches/tea.json --dir examples  # the sketch ab
 
 Add `--draft` for a fast half-size render. The file formats are documented in [references/character.md](references/character.md) and [references/sketch.md](references/sketch.md).
 
+## Revising a sketch
+
+Render again with the same name and quality. The first run saves one-second video pieces under `out/<name>/frame-cache/`. Later runs reuse the pieces whose drawings match and report the frame counts. A volume-only change can reuse all the pictures. The tool still mixes the sound, updates the contact sheet and checks the video. Keep a copy of any reviewed MP4 before replacing it.
+
 ## Voice
 
 The default is free. Tell your agent which voice to use ("use OpenVoice", "use ElevenLabs", "use Sarvam") and it switches.
@@ -219,6 +223,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `references/` | The character fields, the sketch file format, and how to prepare a script |
 | `scripts/sketch.mjs` | The command-line tool |
 | `scripts/cutout-draw.mjs`, `scripts/cutout-sets.mjs` | The drawing code: characters, expressions, poses and rooms |
+| `scripts/frame-cache.mjs` | Encodes changed pictures and joins the pieces |
 | `scripts/captions.mjs` | The caption styles and the subtitle file |
 | `scripts/install-openvoice.sh`, `scripts/openvoice_tts.py` | The optional free local voice: its installer and the script that speaks |
 | `scripts/install-rhubarb.sh` | Installs Rhubarb Lip Sync, for mouths that match the sounds |

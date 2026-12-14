@@ -1154,7 +1154,10 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
     // "the only thing that should change is the image on what he's presenting"): `show` dissolves the set behind the
     // cast to another drawing, `note` puts a badge in the corner. Any other demo step makes it a screen-only demo.
     const staged = Boolean(cut.demo?.length && actors.length && cut.demo.every(step => ['show', 'note'].includes(step.verb)));
-    return { cut, staged, actors:[...actors].sort((a, b) => a.y-b.y || a.order-b.order), camera, back:room.back+placed.back, placedBack:placed.back, front:room.front+placed.front, overlay };
+    // Keep idle movement with its shot. An earlier trim must not re-time every later blink or breath.
+    // Vary the phase across shots while speech and captions stay on the scene clock.
+    const phase = ((Number(cut.id?.match(/\d+$/)?.[0]) || 1)-1)*37 % 211;
+    return { cut, phase, staged, actors:[...actors].sort((a, b) => a.y-b.y || a.order-b.order), camera, back:room.back+placed.back, placedBack:placed.back, front:room.front+placed.front, overlay };
   });
   return { frames:timeline.frames, cuts:setups.length,
     cutAt(clock) { return setups.find(item => clock >= item.cut.from && clock < item.cut.to)?.cut; },
@@ -1174,13 +1177,13 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
       const hit = cut.punches.findLastIndex(punch => seconds >= punch.at), punch = cut.punches[hit];
       const zoom = punch ? mix(cut.punches[hit-1]?.scale ?? 1, punch.scale, punch.duration ? smooth((seconds-punch.at)/punch.duration) : 1) :
         cut.move?.type === 'zoom' ? mix(1, cut.move.scale, smooth(at/Math.max(1, cut.to-cut.from-1))) : 1;
-      const figures = setup.actors.map(actor => actorAt(kits, actor, at, cut, clock)).join('');
+      const figures = setup.actors.map(actor => actorAt(kits, actor, at, cut, at+setup.phase)).join('');
       // `ending` fades out to black over the last 13 frames; `credits` (2026-12-11) also fades in from black over the first 13.
       const fade = cut.angle === 'ending' ? smooth((clock-cut.to+14)/13) : cut.angle === 'credits' ? Math.max(smooth((clock-cut.to+14)/13), 1-smooth((clock-cut.from)/13)) : 0;
       // The room, then the light that falls on the room, then the cast and whatever stands in front of them.
       const view = `<g transform="scale(${W/setup.camera[2]}) translate(${-setup.camera[0]} ${-setup.camera[1]})">`, behind = washBehind(cut.light, W, H);
       return ground+`<g transform="translate(${W/2} 170) scale(${zoom}) translate(${-W/2} -170)">${view}`+
-        (behind ? `${back}</g>${behind}${view}` : back)+`${figures}${setup.front}</g>${setup.overlay}</g>`+wash(cut.light, cut.weather, clock, W, H)+(fade > 0 ? `<rect width="${W}" height="${H}" fill="#151917" opacity="${fade}"/>` : '')+
+        (behind ? `${back}</g>${behind}${view}` : back)+`${figures}${setup.front}</g>${setup.overlay}</g>`+wash(cut.light, cut.weather, at+setup.phase, W, H)+(fade > 0 ? `<rect width="${W}" height="${H}" fill="#151917" opacity="${fade}"/>` : '')+
         (setup.staged ? noteBadges(cut, seconds, W, H) : '');
     } };
 }
