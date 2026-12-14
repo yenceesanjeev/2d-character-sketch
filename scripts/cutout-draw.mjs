@@ -1150,7 +1150,11 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
       overlay = `<g transform="translate(${right ? W-inset : inset} 520) scale(${right ? k : -k} ${k})">${kits[cut.shoulder.who].behind()}</g>`; }
     // Things placed in the room for this cut (2026-11-26): some behind the cast, some in front.
     const placed = dress(cut.things);
-    return { cut, actors:[...actors].sort((a, b) => a.y-b.y || a.order-b.order), camera, back:room.back+placed.back, front:room.front+placed.front, overlay };
+    // A cut with people in it can still use a demo's `show` and `note` steps (2026-12-11, director's note on take003:
+    // "the only thing that should change is the image on what he's presenting"): `show` dissolves the set behind the
+    // cast to another drawing, `note` puts a badge in the corner. Any other demo step makes it a screen-only demo.
+    const staged = Boolean(cut.demo?.length && actors.length && cut.demo.every(step => ['show', 'note'].includes(step.verb)));
+    return { cut, staged, actors:[...actors].sort((a, b) => a.y-b.y || a.order-b.order), camera, back:room.back+placed.back, placedBack:placed.back, front:room.front+placed.front, overlay };
   });
   return { frames:timeline.frames, cuts:setups.length,
     cutAt(clock) { return setups.find(item => clock >= item.cut.from && clock < item.cut.to)?.cut; },
@@ -1160,7 +1164,13 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
       const { cut } = setup, at = clock-cut.from, seconds = at/FPS;
       const ground = `<rect width="${W}" height="${H}" fill="#dfd9cb"/>`;
       if (setup.insert) return ground+setup.insert;
-      if (cut.demo?.length) return ground+demoFrame(cut, seconds, setup.camera, asset, W, H);
+      if (cut.demo?.length && !setup.staged) return ground+demoFrame(cut, seconds, setup.camera, asset, W, H);
+      let back = setup.back;
+      if (setup.staged) {
+        const shows = cut.demo.filter(step => step.verb === 'show' && step.backdrop && step.at <= seconds), now = shows.at(-1), before = shows.at(-2);
+        if (now) { const dissolve = smooth((seconds-now.at)/DEMO.fade), was = before?.backdrop ?? cut.backdrop;
+          back = (dissolve < 1 && was ? placeSet(asset(was), W, H) : '')+placeSet(asset(now.backdrop), W, H, dissolve < 1 ? ` opacity="${dissolve.toFixed(3)}"` : '')+setup.placedBack; }
+      }
       const hit = cut.punches.findLastIndex(punch => seconds >= punch.at), punch = cut.punches[hit];
       const zoom = punch ? mix(cut.punches[hit-1]?.scale ?? 1, punch.scale, punch.duration ? smooth((seconds-punch.at)/punch.duration) : 1) :
         cut.move?.type === 'zoom' ? mix(1, cut.move.scale, smooth(at/Math.max(1, cut.to-cut.from-1))) : 1;
@@ -1170,7 +1180,8 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
       // The room, then the light that falls on the room, then the cast and whatever stands in front of them.
       const view = `<g transform="scale(${W/setup.camera[2]}) translate(${-setup.camera[0]} ${-setup.camera[1]})">`, behind = washBehind(cut.light, W, H);
       return ground+`<g transform="translate(${W/2} 170) scale(${zoom}) translate(${-W/2} -170)">${view}`+
-        (behind ? `${setup.back}</g>${behind}${view}` : setup.back)+`${figures}${setup.front}</g>${setup.overlay}</g>`+wash(cut.light, cut.weather, clock, W, H)+(fade > 0 ? `<rect width="${W}" height="${H}" fill="#151917" opacity="${fade}"/>` : '');
+        (behind ? `${back}</g>${behind}${view}` : back)+`${figures}${setup.front}</g>${setup.overlay}</g>`+wash(cut.light, cut.weather, clock, W, H)+(fade > 0 ? `<rect width="${W}" height="${H}" fill="#151917" opacity="${fade}"/>` : '')+
+        (setup.staged ? noteBadges(cut, seconds, W, H) : '');
     } };
 }
 
@@ -1186,6 +1197,16 @@ function placeSet(href, W, H, extra = '') {
 // Places are written in the screenshot's own frame and are turned into places on screen through the camera of the moment.
 const DEMO = { glide:.7, fade:.25, travel:.55, ring:.45, accent:'#ffc53d', ink:'#16130a' };
 const escapeText = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// A note: a badge in the bottom right corner, shown for its number of seconds with a short fade at each end (2026-12-11).
+function noteBadges(cut, seconds, W, H) {
+  let art = '';
+  for (const note of cut.demo.filter(step => step.verb === 'note' && step.label && seconds >= step.at && seconds < step.at+step.numbers[0])) {
+    const a = Math.min(smooth((seconds-note.at)/DEMO.fade), smooth((note.at+note.numbers[0]-seconds)/DEMO.fade)), width = note.label.length*11+40, x = W-width-26, y = H-64;
+    art += `<g opacity="${a.toFixed(3)}"><rect x="${x}" y="${y}" width="${width}" height="40" rx="8" fill="#0c0e12" opacity=".92" stroke="#ffffff22"/>`+
+      `<rect x="${x+width-7}" y="${y}" width="7" height="40" rx="3" fill="${DEMO.accent}"/><text x="${x+18}" y="${y+27}" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#fff">${escapeText(note.label)}</text></g>`;
+  }
+  return art;
+}
 function demoFrame(cut, seconds, base, asset, W, H) {
   const done = cut.demo.filter(step => step.at <= seconds), last = verbs => done.findLast(step => verbs.includes(step.verb));
   // The camera: glide from where the last move ended to where this one points.
@@ -1216,12 +1237,7 @@ function demoFrame(cut, seconds, base, asset, W, H) {
   if (title?.label) { const a = smooth((seconds-title.at)/DEMO.fade), width = title.label.length*11.4+44;
     art += `<g opacity="${a.toFixed(3)}" transform="translate(${-14*(1-a)} 0)"><rect x="26" y="24" width="${width}" height="40" rx="8" fill="#0c0e12" opacity=".92" stroke="#ffffff22"/>`+
       `<rect x="26" y="24" width="7" height="40" rx="3" fill="${DEMO.accent}"/><text x="46" y="51" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#fff">${escapeText(title.label)}</text></g>`; }
-  // A note: a badge in the bottom right corner, shown for its number of seconds with a short fade at each end (2026-12-11).
-  for (const note of cut.demo.filter(step => step.verb === 'note' && step.label && seconds >= step.at && seconds < step.at+step.numbers[0])) {
-    const a = Math.min(smooth((seconds-note.at)/DEMO.fade), smooth((note.at+note.numbers[0]-seconds)/DEMO.fade)), width = note.label.length*11+40, x = W-width-26, y = H-64;
-    art += `<g opacity="${a.toFixed(3)}"><rect x="${x}" y="${y}" width="${width}" height="40" rx="8" fill="#0c0e12" opacity=".92" stroke="#ffffff22"/>`+
-      `<rect x="${x+width-7}" y="${y}" width="7" height="40" rx="3" fill="${DEMO.accent}"/><text x="${x+18}" y="${y+27}" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#fff">${escapeText(note.label)}</text></g>`;
-  }
+  art += noteBadges(cut, seconds, W, H);
   // The pointer: it travels to each click so that it lands as the click happens, then a ring spreads from it.
   const clicks = cut.demo.filter(step => step.verb === 'click'), next = clicks.find(step => step.at > seconds), hit = clicks.findLast(step => step.at <= seconds);
   if (clicks.length && seconds >= clicks[0].at-DEMO.travel) {
