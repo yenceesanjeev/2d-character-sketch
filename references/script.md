@@ -44,7 +44,7 @@ a paid voice would be sent 124 characters: about 124 ElevenLabs credits ($0.02 a
 - Lines of 15 words or fewer. Say them aloud in your head; cut any word that can go.
 - Put the word that matters last in its line: "This is coffee", not "Coffee is what this is".
 - A list is funnier as three items that get shorter each time. This was used in the sitcom script and has not been reviewed by a viewer.
-- The characters can walk in, out or across a shot, gesture, hold any of twenty-one things and share a handshake or a high five, but they cannot pick things up, sit down mid-scene or touch otherwise (see Limits in `SKILL.md`). Write jokes that live in words, faces and those moves.
+- Characters can cross a shot, gesture, hold a prop and share a handshake, high five, fist bump or handoff. For a sit or stand, give them a [separate shot beside a seat](sketch.md#performance-styles). Props cannot be picked up from a surface. Write jokes that live in words, faces and those moves.
 
 ### Word budget
 

@@ -560,3 +560,50 @@ test('extending an earlier hold preserves the following performance and weather'
   assert.equal(long.from - short.from, 24);
   assert.deepEqual(long.frames, short.frames);
 });
+
+test('performance, eye cues and changes of level compile and maintain the next shot mark', () => {
+  const sketch = {set:'park',cast:['ann','ben'],performance:{ann:'reserved',ben:'eager'},shots:[
+    {frame:'wide',hold:3,acting:[{who:'ann',at:.2,focus:'ben'},{who:'ann',at:1,posture:'sit'},{who:'ben',at:.5,pose:'explain'}]},
+    {frame:'wide',hold:1},
+  ]};
+  const plan=compile(sketch,specs,{});
+  const [a,b]=plan.cuts;
+  assert.equal(a.beats.filter(c=>c.action==='performance').length,2);
+  assert.ok(a.beats.some(c=>c.action==='focus'&&c.arg==='ben'));
+  assert.ok(b.cast.ann.sit);
+  near(b.cast.ann.y-a.cast.ann.y,32*a.cast.ann.scale);
+  assert.throws(()=>check({...sketch,performance:{ann:'invalid'}},specs),/performance/);
+  assert.throws(()=>check({...sketch,performance:{}},specs),/performance/);
+});
+
+test('standing up releases a seated starter for a walk in the next shot', () => {
+  const sketch = { set: 'park', cast: [{ id: 'ann', sit: true }], performance: { ann: 'natural' }, shots: [
+    { hold: 2, acting: [{ who: 'ann', at: 0.2, posture: 'stand' }] },
+    { hold: 2, acting: [{ who: 'ann', walk: { to: 700, seconds: 1.5 } }] },
+    { hold: 1 },
+  ] };
+  const [rise, walk, arrival] = compile(sketch, specs, {}).cuts;
+  assert.equal(rise.cast.ann.sit, true);
+  assert.equal(walk.cast.ann.sit, false);
+  assert.equal(arrival.cast.ann.x, 700);
+  near(rise.cast.ann.y - walk.cast.ann.y, 32 * rise.cast.ann.scale);
+});
+
+test('a seated actor cannot exit or step into a shared gesture until standing again', () => {
+  const sketch = { set: 'park', cast: ['ann', 'ben'], performance: { ann: 'reserved' } };
+  const sit = { hold: 3, acting: [{ who: 'ann', at: 1.6, posture: 'sit' }, { who: 'ann', at: 0.2, posture: 'stand' }] };
+  const leave = { hold: 2, acting: [{ who: 'ann', exit: 'right' }] };
+  const greet = { hold: 2, acting: [{ who: 'ben', with: 'ann', moment: 'handshake' }] };
+  assert.throws(() => check({ ...sketch, shots: [sit, leave] }, specs), /sitting/);
+  assert.throws(() => check({ ...sketch, shots: [sit, greet] }, specs), /standing/);
+  const rise = { lines: [{ ...line, posture: 'stand' }] };
+  assert.doesNotThrow(() => compile({ ...sketch, shots: [sit, rise, leave] }, specs, {}));
+});
+
+test('recorded line timing resolves mixed posture cues before an exit', () => {
+  const sketch = { set: 'park', cast: ['ann'], performance: { ann: 'natural' }, shots: [
+    { lines: [{ ...line, posture: 'stand' }], hold: 3, acting: [{ who: 'ann', at: 2, posture: 'sit' }] },
+    { hold: 2, acting: [{ who: 'ann', exit: 'left' }] },
+  ] };
+  assert.throws(() => compile(sketch, specs, {}), /sitting/);
+});

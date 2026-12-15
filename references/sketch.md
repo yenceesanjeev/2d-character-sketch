@@ -41,6 +41,7 @@ Render it with `node SKILL/scripts/sketch.mjs render sketches/tea.json --draft`,
 | `things` | Furniture and objects placed in the room, as `[{ "what": "plant", "x": 880 }]`. See [Light, weather and things](#light-weather-and-things). |
 | `cast` | Character ids from screen left to screen right. Everyone stays in place for the whole scene. An entry can be an object instead of an id: `{ "id": "sam", "sit": true }` seats them on the room's sofa or bench, and `x`, `y`, `scale` and `mirror` place them by hand. |
 | `shots` | The shots, in order. |
+| `performance` | Optional [style per character](#performance-styles) inside each scene. |
 | `voice` | `say`, `openvoice`, `elevenlabs`, `sarvam` or `none`. The `--voice` option overrides it. |
 | `language` | The language Sarvam speaks, such as `en-IN` or `hi-IN`. Default `en-IN`. Other engines ignore it. |
 | `captions` | `"auto"` (the default): only on lines with no recording. `true` always, `false` never. Or a style, which captions every line: `"bar"`, `"box"`, `"outline"`, `"pop"`. See [Captions](#captions). |
@@ -350,6 +351,26 @@ In `acting`, `"stretch": 1.5` plays a reaction that much slower, for "a slow dou
 
 Most are deliberately mild, because every note so far on a reaction has been "too much". The timings were set by reading those strips, not by watching at speed, so treat a user's note on one as a reason to change the table in `scripts/sketch.mjs`. Faces change in a single frame; only head turns, nods and arm moves are eased.
 
+## Performance styles
+
+Add `"performance": {"asha":"natural","otis":"reserved"}` alongside the scene's cast. `reserved` makes smaller, slower gestures and shorter steps. `eager` moves sooner and takes longer steps. `natural` is in between. These actors use quieter pauses, paired automatic blinks, jointed steps and mouth transitions from neighbouring speech cues. The automatic phrase hand lift and listener bob are suppressed. Other people keep their previous acting.
+
+Try this shot in a park with Asha and Otis already in the cast. Times are seconds from the start of the shot.
+
+```json
+{"frame":"wide","hold":3.8,"acting":[
+  {"who":"asha","at":0.1,"walk":{"to":405,"seconds":1.95}},
+  {"who":"otis","at":0,"look":"asha"},
+  {"who":"otis","at":1.45,"gesture":"wave-hello"},
+  {"who":"asha","at":1.5,"look":"otis"},
+  {"who":"asha","at":2.35,"motion":"nod-once"}
+]}
+```
+
+- `focus` moves the eyes. Choose another person in the shot, `camera`, `screen`, `down` or `up`. A later `look` turns the head and then the chest. On a line, the normal automatic look still applies. Use a timed acting entry to separate the attention change from the turn. Keep the same target across a cut when the conversation continues.
+- Try `pose` values `explain`, `aside` and `consider` for a hand nearer the body, off to the side or drawn in toward the chest. In silent acting add a later `rest` pose. Check the hands above the captions.
+- For `posture`, use `sit` or `stand` at a fixed floor mark. Allow 18 frames, or 0.75 seconds. Put a seat behind the actor yourself. Use a separate shot for walking. The next shot keeps the changed level. Check the knee bend, shoes and hem against the seat. A table or webcam tile cannot show this action.
+
 ## Timed movements
 
 Add `motion` to a line or to a shot's `acting` entry. Use a name, an object with timing and strength, or a list. Each movement settles back to the performance underneath it. Start with one small change and replay the shot with sound.
@@ -366,6 +387,7 @@ On a line, `on` estimates timing from the first matching text, ignoring case and
 | Eyes and attention | `glance-left`, `glance-right`, `check-down`, `search`, `brow`, `squint`, `slow-blink`, `double-blink` |
 | Larger reactions | `listen`, `recoil`, `double-take`, `sigh`, `agree` |
 | Hands and shoulders | `palm-lift`, `emphasis`, `sweep`, `shrug` |
+| Recognition, balance or hesitation | `catch-on`, `shift-weight`, `draw-back` |
 
 A `shrug` gesture turns the palms up. A `shrug` motion lifts the shoulders over the current pose. Check a prop or an ongoing gesture before combining them. Use `hold-steady` for a quiet delivery.
 
@@ -446,8 +468,8 @@ For an entrance or exit, use the side of the frame.
 - `enter` and `exit` take `left` or `right`, the side of the frame. In `acting`, the walk starts at `at`; other people's lines carry on over it, and the walker's own first line waits until they have arrived. On a line, the speaker walks in as they start talking.
 - Anyone whose first move in a scene is `enter` is out of frame from the start of that scene. After `exit` they stay out, in later shots too, until they `enter` again.
 - The walk takes about one to two and a half seconds, depending on how far they have to go, and the shot waits for it.
-- Use a `wide` so the walk is in view. The shared renderer now alternates planted shoes, bends the knee and swings free arms. Inspect a whole step against the floor and leave the arms at rest for the first check. They cannot walk toward or away from the camera, sit down or stand up.
-- Sitters cannot walk. A line spoken by someone who is out of frame gets a warning.
+- Use a `wide` so the walk is in view. The shared renderer now alternates planted shoes, bends the knee and swings free arms. Inspect a whole step against the floor and leave the arms at rest for the first check. They cannot walk toward or away from the camera. After a seated character [stands up](#performance-styles), start walking in the following shot.
+- Check the last posture before a cut. A seated person cannot walk, exit or step into a shared gesture. A line spoken by someone who is out of frame gets a warning.
 
 ## Moments two people share
 

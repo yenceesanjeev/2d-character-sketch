@@ -19,7 +19,7 @@ The preview above was rendered from [examples/sketches/tea.json](examples/sketch
 
 ## What a character is
 
-Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 26 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 36 ready-made characters.
+Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 29 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 36 ready-made characters.
 
 ```json
 {
@@ -82,6 +82,8 @@ A sketch can also:
 ![Contact sheet for the example sketch](examples/out/tea/contact-sheet.png)
 
 ## Directing a performance
+
+Set [performance styles](references/sketch.md#performance-styles) beside the cast, for example `"performance": {"mira":"natural","theo":"reserved"}`. Choose `eager` for a quicker response. In the shot’s `acting` list, give a listener a `focus` cue to move the eyes and a later `look` cue to turn the head. Leave the style out to keep the previous movement.
 
 Pick one action that carries the line. In this example Mira crosses her hands over her chest and lifts them slightly on the second plea.
 
@@ -214,7 +216,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 
 ## Limits
 
-- People walk into and out of frame sideways and sit on a sofa, a bench or at a table. Nobody walks toward the camera, picks something up, hugs, or sits down or stands up mid-scene.
+- People walk sideways. Use `posture` to sit down or stand up beside a seat, then walk in a later shot. Seat placement is manual. Characters cannot walk toward the camera, pick something up from a surface or hug.
 - A change of room is a hard cut. The camera cannot pan or follow anyone; it can push in slowly.
 - No long coats, dresses, skirts, headscarves or wide-brimmed hats. Clothing is a top, trousers and shoes.
 - One camera angle. Framings crop and zoom the same flat drawing.

@@ -38,14 +38,14 @@ import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/pro
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FPS, W, H, bodies, createCast as makeCast, createScene, expressions, hairStyles, topStyles, hanging, motions, motionStrengths, poseOf, props, table, walkCue } from './cutout-draw.mjs';
+import { FPS, W, H, bodies, createCast as makeCast, createScene, expressions, hairStyles, topStyles, hanging, motions, motionStrengths, performances, poseOf, props, table, walkCue } from './cutout-draw.mjs';
 import { builtIn, lights, placeNotes, things, weathers } from './cutout-sets.mjs';
 import { CAPTION_STYLES, captionCues, captionSetting, captionSvg, srt } from './captions.mjs';
 
 // The standalone sketch still has an explicitly directed one-wink routine.
 const createCast = specs => makeCast(specs, { allowWinks: true });
 const HERE = dirname(fileURLToPath(import.meta.url));
-const VERSION = '0.20.0';
+const VERSION = '0.21.1';
 const sha = (input) => createHash('sha256').update(input).digest('hex');
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -718,7 +718,7 @@ function check(sketch, specs) {
   const problems = [], bad = (text) => problems.push(text), many = sketch.scenes !== undefined;
   if (many) {
     if (!Array.isArray(sketch.scenes) || !sketch.scenes.length) bad('"scenes" must list at least one scene, each with its own "set", "cast" and "shots"');
-    for (const field of ['set', 'cast', 'shots', 'laptops', 'busy', 'holding', 'things', 'light', 'weather']) if (sketch[field] !== undefined) bad(`"${field}" belongs inside each scene when the sketch has "scenes"`);
+    for (const field of ['set', 'cast', 'shots', 'laptops', 'busy', 'performance', 'holding', 'things', 'light', 'weather']) if (sketch[field] !== undefined) bad(`"${field}" belongs inside each scene when the sketch has "scenes"`);
   }
   if (sketch.pace !== undefined && !PACES[sketch.pace]) bad(`pace "${sketch.pace}" must be one of: ${Object.keys(PACES).join(', ')}`);
   try { captionSetting(sketch.captions); } catch (error) { bad(error.message); }
@@ -747,6 +747,13 @@ function check(sketch, specs) {
       if (scene.set === 'table') bad(`${tag}"sit" is not needed at the table: everyone there sits already`);
       else if (!seat && !custom) bad(`${tag}"sit" needs a room with a seat: ${Object.entries(SEATING).map(([name, seat]) => `${name} (${seat.what.replace('the ', '')})`).join(', ')}, or your own backdrop with a seat drawn in it. There is nothing to sit on in "${scene.set ?? 'plain'}"`);
       else if (seat && sitters.length > seat.most) bad(`${tag}${seat.what} seats ${seat.most}; ${sitters.length} people are marked "sit"`);
+    }
+    if (scene.performance !== undefined) {
+      if (!scene.performance || typeof scene.performance !== 'object' || Array.isArray(scene.performance))
+        bad(`${tag}"performance" maps each character id to reserved, natural or eager`);
+      else for (const [id, style] of Object.entries(scene.performance)) {
+        if (!ids.includes(id) || !Object.hasOwn(performances, style)) bad(`${tag}performance: give a cast id and reserved, natural or eager`);
+      }
     }
     if (scene.holding !== undefined) {
       if (!scene.holding || typeof scene.holding !== 'object' || Array.isArray(scene.holding)) bad(`${tag}"holding" must look like { "zoe": "book" }: a character id and the thing in their hand`);
@@ -788,6 +795,7 @@ function check(sketch, specs) {
       }
     }
     const who = (id, where) => { if (!ids.includes(id)) bad(`${where}: "${id}" is not in the cast (${ids.join(', ')})`); };
+    const sitting = new Set(sitters);
     const acting = (item, where) => {
       if (item.at !== undefined && (!Number.isFinite(item.at) || item.at < 0)) bad(`${where}: "at" must be seconds, 0 or more`);
       for (const g of cuesByName(item.gesture)) {
@@ -809,21 +817,28 @@ function check(sketch, specs) {
       }
       if (item.walk !== undefined) {
         if (!Number.isFinite(item.walk?.to) || !Number.isFinite(item.walk?.seconds)) bad(`${where}: "walk" needs a destination "to" and duration "seconds" as numbers`);
-        if (scene.set === 'call' || scene.set === 'table' || sitters.includes(item.who)) bad(`${where}: walking to a mark needs a standing person on a floor`);
+        if (scene.set === 'call' || scene.set === 'table' || sitting.has(item.who)) bad(`${where}: walking to a mark needs a standing person on a floor`);
       }
       if (item.hold !== undefined && item.hold !== 'none' && !PROPS.includes(item.hold)) bad(`${where}: hold "${item.hold}" is not a prop. Choose from: none, ${PROPS.join(', ')}`);
       if (item.moment !== undefined) {
         if (!MOMENTS[item.moment]) bad(`${where}: moment "${item.moment}" is not one of: ${Object.keys(MOMENTS).join(', ')}`);
         if (!ids.includes(item.with) || item.with === item.who) bad(`${where}: a moment needs "with": the id of the other person in it`);
-        else if (sitters.includes(item.who) || sitters.includes(item.with) || scene.set === 'table') bad(`${where}: a moment needs both people standing`);
+        else if (sitting.has(item.who) || sitting.has(item.with) || scene.set === 'table') bad(`${where}: a moment needs both people standing`);
       }
       for (const move of ['enter', 'exit']) if (item[move] !== undefined && !['left', 'right'].includes(item[move])) bad(`${where}: "${move}" must be "left" or "right", the side of the frame they walk ${move === 'enter' ? 'in from' : 'out by'}`);
-      if ((item.enter || item.exit) && sitters.includes(item.who)) bad(`${where}: ${item.who} is sitting, and a sitter cannot walk in or out`);
+      if ((item.enter || item.exit) && sitting.has(item.who)) bad(`${where}: ${item.who} is sitting, and a sitter cannot walk in or out`);
       if (item.stretch !== undefined && !(item.stretch >= 0.5 && item.stretch <= 3)) bad(`${where}: "stretch" slows a reaction down or speeds it up, from 0.5 (twice as fast) to 3 (three times as slow)`);
       if (item.react !== undefined && !REACTIONS[item.react]) bad(`${where}: react "${item.react}" is not a stock reaction. Choose from: ${Object.keys(REACTIONS).join(', ')}`);
       if (item.face && !expressions[item.face]) bad(`${where}: face "${item.face}" is not an expression. Choose from: ${Object.keys(expressions).join(', ')}`);
       if (item.pose && item.pose !== 'rest' && !bodies[item.pose]) bad(`${where}: pose "${item.pose}" is not a pose. Choose from: rest, ${Object.keys(bodies).join(', ')}`);
       if (item.do && !DOES.includes(item.do)) bad(`${where}: do "${item.do}" must be one of: ${DOES.join(', ')}`);
+      if (item.focus !== undefined || item.posture !== undefined) {
+        if (!scene.performance?.[item.who]) bad(`${where}: set a performance for ${item.who} before focus or posture`);
+        if (item.focus !== undefined && (item.who === item.focus || !['screen','camera','up','down',...ids].includes(item.focus)))
+          bad(`${where}: focus needs another person, camera, screen, up or down`);
+        if (item.posture !== undefined && (!['stand','sit'].includes(item.posture) || ['call','table'].includes(scene.set)))
+          bad(`${where}: posture needs sit or stand at a floor mark`);
+      }
       const look = item.look ?? item.to;
       if (look && !LOOKS.includes(look) && !ids.includes(look)) bad(`${where}: "${look}" must be a cast id or one of: ${LOOKS.join(', ')}`);
     };
@@ -843,7 +858,21 @@ function check(sketch, specs) {
         sound(line.sound, here, 'line');
         for (const [id, face] of Object.entries(line.reactions ?? {})) { who(id, `${here} reactions`); acting(REACTIONS[face] ? { react: face } : { face }, `${here} reactions`); }
       });
+      const entries = [...(shot.acting ?? []), ...(shot.lines ?? [])];
+      for (const item of entries.filter((item) => item.posture)) {
+        if (entries.some((e) => (e.who === item.who || e.with === item.who) && (e.walk || e.enter || e.exit || e.moment)))
+          bad(`${where}: change posture and walk in separate shots`);
+      }
       (shot.acting ?? []).forEach((item, a) => { who(item.who, `${where}, acting ${a + 1}`); acting(item, `${where}, acting ${a + 1}`); });
+      // Use the last cue in time order, even when acting entries were written out of order.
+      // A line's exact start depends on its recording. Defer conflicting tracks to the timed marks below.
+      const lastLine = new Map((shot.lines ?? []).filter((l) => l.posture).map((l) => [l.who, l.posture]));
+      const lastTimed = new Map((shot.acting ?? []).filter((a) => a.posture)
+        .sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map((a) => [a.who, a.posture]));
+      for (const id of new Set([...lastLine.keys(), ...lastTimed.keys()])) {
+        if (lastLine.get(id) === 'stand' || lastTimed.get(id) === 'stand') sitting.delete(id);
+        else sitting.add(id);
+      }
     });
     return { ids, custom };
   });
@@ -933,7 +962,13 @@ function compile(sketch, specs, voiced) {
   part.shots.forEach((shot) => {
     const s = number++;
     const cutId = `s${String(s + 1).padStart(2, '0')}`, from = Math.round(clock * FPS), start = from / FPS, beats = [];
+    // Check the actual last posture when spoken and timed cues shared the preceding shot.
+    for (const item of [...(shot.lines ?? []), ...(shot.acting ?? [])]) {
+      if (item.moment && (marks[item.who].sit || marks[item.with].sit)) throw new Error(`${cutId}: a moment needs both people standing`);
+      if ((item.enter || item.exit) && marks[item.who].sit) throw new Error(`${cutId}: ${item.who} is sitting and cannot walk in or out`);
+    }
     const beat = (id, time, action, arg) => beats.push({ id, at: Math.max(0, time - start), action, arg });
+    for (const [id,style] of Object.entries(part.performance ?? {})) beat(id,start,'performance',style);
     const act = (item, time) => {
       if (item.hold) { const thing = item.hold === 'none' ? null : item.hold; beat(item.who, time, 'hold', thing ?? 'none'); held[item.who] = thing; if (thing) base[item.who] = carryPose(thing); else if (!part.busy?.[item.who]) delete base[item.who]; beat(item.who, time, 'pose', base[item.who] ?? 'rest'); }
       if (item.face) { beat(item.who, time, 'face', item.face); face[item.who] = item.face; }
@@ -941,6 +976,8 @@ function compile(sketch, specs, voiced) {
       // On a call nobody turns to another person, whatever the sketch says: such a look becomes a look at the camera.
       const look = item.look && onCall && !LOOKS.includes(item.look) ? 'camera' : item.look;
       if (look) { beat(item.who, time, 'look', look); looking[item.who] = look; }
+      if (item.focus) beat(item.who, time, 'focus', onCall && ids.includes(item.focus) ? 'camera' : item.focus);
+      if (item.posture) beat(item.who, time, 'posture', item.posture);
       if (item.do) beat(item.who, time, item.do);
     };
     // Play a stock reaction: its steps become ordinary beats, with "@" filled in from the moment it starts.
@@ -1042,7 +1079,7 @@ function compile(sketch, specs, voiced) {
       const target = onCall ? (LOOKS.includes(line.look) ? line.look : 'camera') : line.look ?? line.to ?? (absorbed(line.who) ? 'down' : last && last !== line.who ? last : nearest);
       moves({ ...line, moment: undefined }, time);
       if (away[line.who]) warnings.push(`${id}: ${line.who} speaks while out of frame. Give them "enter" first, or it plays as a voice from off screen.`);
-      act({ who: line.who, hold: line.hold, face: line.face, pose: line.pose, look: target, do: line.do }, time);
+      act({ who: line.who, hold: line.hold, face: line.face, pose: line.pose, look: target, focus: line.focus, posture: line.posture, do: line.do }, time);
       if (!onCall) for (const other of others) if (!absorbed(other) && (looking[other] !== 'camera' || target === other)) act({ who: other, look: line.who }, time);
       perform(line, time, duration);
       for (const [other, reaction] of Object.entries(line.reactions ?? {})) { if (REACTIONS[reaction]) react(other, reaction, time + 0.3); else act({ who: other, face: reaction }, time + 0.3); }
@@ -1084,6 +1121,11 @@ function compile(sketch, specs, voiced) {
       backdrop: custom ? part.set : null, beats: beats.sort((a, b) => a.at - b.at), punches: [], move: shot.zoom ? { type: 'zoom', scale: shot.zoom } : null,
       angle: shot.end === 'fade' ? 'ending' : undefined, shoulder: shot.shoulder && typeof shot.shoulder === 'object' ? shot.shoulder : undefined, frame: kind, on, label: shot.label, ...(shot.card ? { card: { text: shot.card, sub: shot.sub ?? '' } } : {}), ...(peak !== null && !shot.lines?.length ? { peak: Math.min(to - 1, peak), played } : {}) });
     for (const text of slices) warnings.push(`${cutId}: ${text}`);
+    for (const entry of beats.filter((b) => b.action === 'posture')) {
+      const mark = marks[entry.id], sit = entry.arg === 'sit';
+      if (sit !== Boolean(mark.sit)) marks[entry.id] = { ...mark, sit, y: mark.y + (sit ? 32 : -32) * mark.scale };
+      if (Math.round(entry.at * FPS) + from + 18 >= to) warnings.push(`${cutId}: the shot interrupts ${entry.id}'s change of posture`);
+    }
     for (const [id, x] of destinations) marks[id] = { ...marks[id], x };
     clock = to / FPS;
   });
@@ -1347,7 +1389,7 @@ async function readable(workspace, sketch) {
   const sent = linesOf(sketch).filter((line) => !line.audio && !line.voice).reduce((sum, line) => sum + line.say.length, 0);
   const acted = (item) => [item.hold && (item.hold === 'none' ? 'puts it away' : `holds a ${item.hold}`), item.moment && `${item.moment} with ${item.with}`, item.enter && `walks in from the ${item.enter}`, item.exit && `walks out to the ${item.exit}`, item.react && `plays ${item.react}`, item.walk && `walks to x ${item.walk.to} in ${item.walk.seconds} s`,
     ...cuesByName(item.gesture).map((g) => `${g.name}${g.on ? ` on "${g.on}"` : ''}${g.sound ? ' with ' + cuesOf(g.sound).map((cue) => cue.file).join(', ') : ''}`),
-    ...cuesByName(item.motion).map((m) => `${m.strength ?? 'subtle'} ${m.name}${m.on ? ` on "${m.on}"` : m.at !== undefined ? ` at ${m.at} s` : ''}`), item.face, item.pose, item.do, item.look && `looks ${item.look === 'camera' ? 'at camera' : item.look}`].filter(Boolean).join(', ');
+    ...cuesByName(item.motion).map((m) => `${m.strength ?? 'subtle'} ${m.name}${m.on ? ` on "${m.on}"` : m.at !== undefined ? ` at ${m.at} s` : ''}`), item.face, item.pose, item.do, item.posture, item.focus && `eyes on ${item.focus}`, item.look && `looks ${item.look === 'camera' ? 'at camera' : item.look}`].filter(Boolean).join(', ');
   const heard = (value, timing) => cuesOf(value).map((cue) => `       ♪ ${cue.file}${timing === 'line' ? (cue.when === 'with' ? ' with the line' : ' after the line') : ` at ${cue.at ?? 0} s`}`);
   const room = (part) => [`set: ${part.set ?? 'plain'}`, `cast: ${(part.cast ?? []).map((entry) => (typeof entry === 'string' ? entry : `${entry?.id}${entry?.sit ? ' (sitting)' : ''}`)).join(', ')}`, part.laptops?.length && `laptops: ${part.laptops.join(', ')}`, part.holding && `holding: ${Object.entries(part.holding).map(([id, thing]) => `${id} (${thing})`).join(', ')}`, part.busy && `busy: ${Object.entries(part.busy).map(([id, pose]) => `${id} (${pose})`).join(', ')}`].filter(Boolean).join(' · ');
   const out = [sketch.title ?? '(untitled)', [parts.length === 1 && room(parts[0]), sketch.tone && `tone: ${sketch.tone}`, `pace: ${sketch.pace ?? 'normal'}`,

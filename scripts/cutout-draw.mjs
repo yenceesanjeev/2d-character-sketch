@@ -170,6 +170,9 @@ export const topStyles = ['tee','shirt','open','hoodie','blazer','cardigan','pol
 export const NEAR = [-44, 18], FAR = [44, 18];
 export const bodies = {
   lean: { elbow:[-72, 102], wrist:[-12, 124], hand:'loose' },   // forearms resting on the table
+  explain:{ elbow:[-61, 79], wrist:[-90, 44], hand:'present' },
+  aside:{ elbow:[-79, 75], wrist:[-115, 31], hand:'present' },
+  consider:{ elbow:[-62, 92], wrist:[-25, 47], hand:'opening' },
   offer:{ elbow:[-72, 76], wrist:[-105, 23], hand:'present' },      // open palm lifted beside him
   self: { elbow:[-80, 88], wrist:[-20, 58], hand:'point' },     // finger turned to his own chest
   wave: { elbow:[-88, 90], wrist:[-108, 56], hand:'open' },     // a low flick of the hand: go on, then
@@ -328,7 +331,7 @@ export function kit(P, { allowWinks = false } = {}) {
   const glow = P.glow ?? '#7fd6de', plate = P.plate ?? '#27303a';
   const [R, RY] = P.head, style = machine ? hairStyles.bald : hairStyles[P.style];
   const HS = HEAD*(P.headScale ?? { child:1.25, teen:1.08 }[P.age] ?? 1), lined = P.wrinkles ?? P.age === 'elder';
-  const skull = jaw => { const top = CY-RY, chin = CY+RY, r = screen ? 28 : 17;
+  const skull = (jaw,drop = 0) => { const top = CY-RY, chin = CY+RY+drop, r = screen ? 28 : 17;
     if (orb) return `M0 ${top}A${R} ${RY} 0 1 1 0 ${chin}A${R} ${RY} 0 1 1 0 ${top}Z`;
     return robot || screen ? `M${-R+r} ${top}H${R-r}Q${R} ${top} ${R} ${top+r}V${chin-r}Q${R} ${chin} ${R-r} ${chin}H${-R+r}Q${-R} ${chin} ${-R} ${chin-r}V${top+r}Q${-R} ${top} ${-R+r} ${top}Z`
       : `M0 ${top}C${R*.92} ${top} ${R} ${CY-32} ${R} ${CY-8}C${R} ${CY+30} ${R*.52+jaw} ${chin} ${jaw} ${chin}C${-R*.52+jaw} ${chin} ${-R} ${CY+30} ${-R} ${CY-8}C${-R} ${CY-32} ${-R*.92} ${top} 0 ${top}Z`; };
@@ -368,11 +371,21 @@ export function kit(P, { allowWinks = false } = {}) {
   }
 
   // `turn` runs from -1 (facing screen left) through 0 (front) to 1 (facing screen right).
-  function head({ turn = 0, look = 'neutral', mouth = 'X', gaze = [0, 0], lid, tilt = 0, bob = 0, brow:raise = 0, face = expressions[look], squint = 0, mirrored = false } = {}) {
+  function baseballCap(s,mirrored,hatFill,hatEdge,letters) {
+    const top = CY-RY;
+    return `<path fill="${hatFill}" stroke="${hatEdge}" stroke-width="2" stroke-linejoin="round" d="M${-R-5} -89C${-R-9} ${top-30} ${R+9} ${top-30} ${R+5} -89Q0 -97 ${-R-5} -89Z"/>`+
+        line(hatEdge, 1.4, `M${s*20-25} -93Q${s*14-17} ${top-12} ${-s*4} ${top-21}M${s*20+25} -93Q${s*14+17} ${top-12} ${-s*4} ${top-21}`)+
+        `<path fill="${hatEdge}" d="M${s*(R*.5)-R*(1.02-Math.abs(s)*.3)} -91Q${s*(R*1.1)} ${-76+Math.abs(s)*4} ${s*(R*.5)+R*(1.02-Math.abs(s)*.3)} -91Q${s*(R*.5)} -99 ${s*(R*.5)-R*(1.02-Math.abs(s)*.3)} -91Z"/><circle cx="${-s*4}" cy="${top-21}" r="4" fill="${hatEdge}"/>`+
+        // Added 2026-12-10: up to three letters or digits on the front of a cap ("hatText"), in "hatTextColour".
+        (/^[A-Za-z0-9]{1,3}$/.test(letters ?? '') && Math.abs(s)<.9 ? `<text${mirrored ? ' transform="scale(-1 1)"' : ''} x="${(mirrored ? -1 : 1)*s*20}" y="-103" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="24" fill="${P.hatTextColour ?? '#ffffff'}">${letters}</text>` : '');
+  }
+
+  function head({ turn = 0, look = 'neutral', mouth = 'X', gaze = [0, 0], lid, tilt = 0, bob = 0, brow:raise = 0, face = expressions[look], squint = 0, mirrored = false, speech, trail = 0, cap } = {}) {
     const yaw = rad(turn*65), s = Math.sin(yaw), c = Math.cos(yaw), facing = turn < 0 ? -1 : 1;
     const closed = lid ?? face.lid ?? 0, id = `head${serial++}`;
     const top = CY-RY, chin = CY+RY, jaw = s*5;
-    const egg = skull(jaw);
+    const egg = skull(jaw,machine ? 0 : speech?.jaw ?? 0);
+    const cheek = speech?.cheek ?? 0;
     // A point on the ball, `degrees` round from the nose. `show` falls to 0 as it turns out of sight.
     const on = degrees => ({ x:R*.95*Math.sin(yaw+rad(degrees)), show:Math.cos(yaw+rad(degrees)) });
     const ear = degrees => { const p = on(degrees), x = R*Math.sin(yaw+rad(degrees));
@@ -388,14 +401,14 @@ export function kit(P, { allowWinks = false } = {}) {
     const glanceX = () => (gaze[0]+(1-2*smooth(-turn/.3))*(face.gaze?.[0] ?? 0))*.6;
     const eye = ({ x, show, inner }) => {
       const browShape = browAt(face,inner,turn);
-      const rx = EYE_W*Math.max(.55, show)*(face.big ?? 1), ry = EYE_H*(face.big ?? 1);
+      const rx = EYE_W*Math.max(.55, show)*(face.big ?? 1), ry = EYE_H*(face.big ?? 1)*(1-.08*cheek);
       const cx = x+glanceX(), cy = EYE_Y+(gaze[1]+(face.gaze?.[1] ?? 0))*.6;
       // A glance moves the dots inside the face. The brows stay on the skull.
       const browY = EYE_Y-EYE_H-8-(face.eyes === 'wide' ? 3 : 0)-browShape.lift-raise;
       const drop = inner*browShape.tilt, span = 9.5*Math.max(.6, show);
       const brow = line(P.hair, 3.8, `M${x-span} ${browY-drop}Q${x} ${browY-browShape.arch} ${x+span} ${browY+drop}`);
       const bags = P.tiredEyes ? line(P.skinShade, 2, `M${cx-6} ${cy+ry+3}Q${cx} ${cy+ry+6.5} ${cx+6} ${cy+ry+3}`) : '';
-      if (closed >= .95 || allowWinks && face.wink && inner === 1) return line(C.ink, 2.8, `M${cx-rx-2} ${cy+1}Q${cx} ${cy+5} ${cx+rx+2} ${cy+1}`)+brow+bags;
+      if (closed >= (speech ? .8 : .95) || allowWinks && face.wink && inner === 1) return line(C.ink, 2.8, `M${cx-rx-2} ${cy+1}Q${cx} ${cy+5} ${cx+rx+2} ${cy+1}`)+brow+bags;
       // Eyes that are not dots: closed in a smile, squeezed shut, or wide with the white showing.
       if (face.eyes === 'happy') return line(C.ink, 2.8, `M${cx-rx-2.5} ${cy+2}Q${cx} ${cy-6} ${cx+rx+2.5} ${cy+2}`)+brow+bags;
       if (face.eyes === 'squeeze') return line(C.ink, 2.8, `M${cx-inner*(rx+2.5)} ${cy-4.5}L${cx+inner*(rx+1.5)} ${cy}L${cx-inner*(rx+2.5)} ${cy+4.5}`)+brow+bags;
@@ -437,7 +450,8 @@ export function kit(P, { allowWinks = false } = {}) {
     // A mohawk is one ridge over a shaved head: narrow from the front, long from the side.
     const crest = style.crest ? `<path fill="${P.hair}" d="M${-s*6-(10+Math.abs(s)*40)} ${CY-RY+16}Q${-s*6-(8+Math.abs(s)*30)} ${CY-RY-26} ${-s*6+Math.abs(s)*14} ${CY-RY-30}Q${-s*6+(9+Math.abs(s)*36)} ${CY-RY-24} ${-s*6+(10+Math.abs(s)*40)} ${CY-RY+16}Z"/>` : '';
     const band = `<ellipse cx="${-s*9}" cy="${CY-1}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>`;
-    const back = style.bald || style.dots ? '' : style.crest ? crest : style.band ? band : `${hairOutline(s)}${long}${tail}${pig}${block}${bun}<ellipse cx="${-s*9}" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>${lift}`;
+    const locks = trail ? `<g transform="rotate(${trail} 0 ${CY-10})">${long}${tail}${pig}</g>` : long+tail+pig;
+    const back = style.bald || style.dots ? '' : style.crest ? crest : style.band ? band : `${hairOutline(s)}${locks}${block}${bun}<ellipse cx="${-s*9}" cy="${CY-25}" rx="${R+style.rx}" ry="${style.ry}" fill="${P.hair}"/>${lift}`;
     const sides = fill => `<ellipse cx="${-facing*R}" cy="${CY-24}" rx="${7+50*Math.abs(s)}" ry="${40+6*Math.abs(s)}" fill="${fill}"/>`+
       `<ellipse cx="${facing*R}" cy="${CY-24}" rx="${Math.max(0, 7-26*Math.abs(s))}" ry="40" fill="${fill}"/>`;
     const grey = `grey${serial++}`;
@@ -451,7 +465,9 @@ export function kit(P, { allowWinks = false } = {}) {
     const fringe = style.bald ? '' : style.dots ? '' : `<g transform="translate(${s*7} 0)"><path fill="${P.hair}" d="${style.fringe}"/>${style.strands ? line(P.strand, 2, style.strands) : ''}</g>`;
     const nose = machine ? '' : oval(P.skin, P.skinShade, s*(R+1.5), -47, 6.2, 5.2);
     const mx = R*.74*Math.sin(yaw*.9), squeeze = Math.max(.66, c);
-    const lips = `<g transform="translate(${mx} -27) scale(${squeeze} 1)">${mouths[mouth]}</g>`;
+    const lips = speech && !machine ?
+      `<g transform="translate(${mx} ${-27+speech.jaw*.38}) scale(${squeeze*speech.width} ${speech.height})">${speech.curve ?? mouths[mouth]}</g>` :
+      `<g transform="translate(${mx} -27) scale(${squeeze} 1)">${mouths[mouth]}</g>`;
     // Facial hair (2026-11-12). A beard covers the lower face inside the head's outline and leaves a patch of skin round
     // the mouth, so the mouth shapes stay readable. Stubble is the same area in close dots. A goatee is the chin only.
     const faceClip = `face${serial++}`, shadeId = `shade${serial++}`;
@@ -469,11 +485,7 @@ export function kit(P, { allowWinks = false } = {}) {
     const hat = P.hat === 'beanie' ? dome(-88)+`<rect x="${-R-6}" y="-99" width="${2*R+12}" height="13" rx="6" fill="${hatEdge}"/><circle cx="${-s*4}" cy="${CY-RY-9}" r="9" fill="${hatEdge}"/>`
       // Redrawn 2026-12-10: the cap was a band clipped to the skull, which big hair swallowed. It is now a full crown
       // that sits over the hair, with seams, a button and a longer peak, so it reads as a cap on any hairstyle.
-      : P.hat === 'cap' ? `<path fill="${hatFill}" stroke="${hatEdge}" stroke-width="2" stroke-linejoin="round" d="M${-R-5} -89C${-R-9} ${top-30} ${R+9} ${top-30} ${R+5} -89Q0 -97 ${-R-5} -89Z"/>`+
-        line(hatEdge, 1.4, `M${s*20-25} -93Q${s*14-17} ${top-12} ${-s*4} ${top-21}M${s*20+25} -93Q${s*14+17} ${top-12} ${-s*4} ${top-21}`)+
-        `<path fill="${hatEdge}" d="M${s*(R*.5)-R*(1.02-Math.abs(s)*.3)} -91Q${s*(R*1.1)} ${-76+Math.abs(s)*4} ${s*(R*.5)+R*(1.02-Math.abs(s)*.3)} -91Q${s*(R*.5)} -99 ${s*(R*.5)-R*(1.02-Math.abs(s)*.3)} -91Z"/><circle cx="${-s*4}" cy="${top-21}" r="4" fill="${hatEdge}"/>`+
-        // Added 2026-12-10: up to three letters or digits on the front of a cap ("hatText"), in "hatTextColour".
-        (/^[A-Za-z0-9]{1,3}$/.test(P.hatText ?? '') && Math.abs(s)<.9 ? `<text${mirrored ? ' transform="scale(-1 1)"' : ''} x="${(mirrored ? -1 : 1)*s*20}" y="-103" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="24" fill="${P.hatTextColour ?? '#ffffff'}">${P.hatText}</text>` : '')
+      : P.hat === 'cap' ? baseballCap(s,mirrored,hatFill,hatEdge,P.hatText)
       // Added 2026-11-26. A turban is a wrapped dome with a peak over the brow. A hard hat has a brim all round and a ridge.
       // A chef's hat is a band with a tall puff. A sun hat has a wide brim. A headband is a strip across the brow. A party
       // hat is a cone. A headscarf (below) covers the hair, ears and neck and leaves the face open.
@@ -517,7 +529,10 @@ export function kit(P, { allowWinks = false } = {}) {
         [-12, 0, 12].map(dx => `<circle cx="${markX+dx}" cy="${markY-13}" r="3.6" fill="#8c9197"/>`).join('')
       : face.mark === 'loading' ? `<circle cx="${markX}" cy="${markY-10}" r="12" fill="none" stroke="#c3cbd0" stroke-width="4.4"/><path fill="none" stroke="${glow}" stroke-width="4.4" stroke-linecap="round" d="M${markX} ${markY-22}A12 12 0 0 1 ${markX+12} ${markY-10}"/>`
       : face.mark === 'zzz' ? [[0, 0, 8], [11, -13, 6.4], [20, -24, 5]].map(([dx, dy, z]) => line('#6f7f95', 2.6, `M${markX-facing*dx-z} ${markY+dy-z}h${2*z}l${-2*z} ${2*z}h${2*z}`)).join('') : '';
-    const under = P.hat === 'cap' ? `<clipPath id="${hatClip}u"><rect x="-200" y="-90" width="400" height="400"/></clipPath><g clip-path="url(#${hatClip}u)">${back}</g>` : back;
+    // Only tuck hair under the crown during the last part of the transfer.
+    const press = cap ? smooth((cap.fit-.55)/.45) : 0;
+    const under = cap && press < 1 ? `<g transform="translate(0 ${-40*press}) scale(1 ${1-.48*press}) translate(0 ${40*press})">${back}</g>` :
+      cap || P.hat === 'cap' ? `<clipPath id="${hatClip}u"><rect x="-200" y="-90" width="400" height="400"/></clipPath><g clip-path="url(#${hatClip}u)">${back}</g>` : back;
     return `<g transform="translate(0 ${bob-(orb ? 12 : 0)}) rotate(${tilt})">${scarfed ? scarfBack : under}${antenna}${ears.filter(e => !e.over).map(e => e.art).join('')}`+
       `<clipPath id="${id}"><path d="${egg}" transform="translate(0 ${CY}) scale(1.04) translate(0 ${-CY})"/></clipPath>`+
       shape(P.skin, P.skinShade, egg)+faceplate+tint+(scarfed ? scarfOver : `<g clip-path="url(#${id})">${cover}${fringe}</g>`)+
@@ -533,6 +548,8 @@ export function kit(P, { allowWinks = false } = {}) {
   const grip = { back:nub(-7.5, -9, 9, -28, 6)+shape(P.skin, P.skinShade, 'M-7 1.5C-10.2 -4 -10.6 -11 -8.6 -15.4Q0 -19.6 8.6 -15.4C10.6 -11 10.2 -4 7 1.5Z'),
     front:[0, 1, 2, 3].map(i => nub(11.5, -15.6-i*4.7, 12.6-i*.9, -88+i*2, 4.7)).join('') };
   const hands = {
+    brim:shape(P.skin,P.skinShade,'M-6 2Q-9 -4 -8 -10Q-6 -16 -3 -13Q0 -17 3 -14Q9 -15 9 -9L6 0Z')+
+      line(P.skinShade,1.3,'M-3 -13L-4 -9M3 -14L2 -9M7 -12L6 -8'),
     loose:shape(P.skin,P.skinShade,'M-5 2Q-6 -2 -9 -6Q-12 -11 -11 -14Q-10 -17 -8 -15L-7 -12L-6 -19Q-5 -22 -2 -21Q1 -24 4 -21Q7 -21 8 -17Q10 -9 5 2Z')+
       line(P.skinShade,1.15,'M-7 -12L-5 -9M-2 -21L-2 -16M4 -21L3 -16'),
     // A single outer contour keeps the fingers together when the hand is small.
@@ -566,7 +583,7 @@ export function kit(P, { allowWinks = false } = {}) {
   };
   // Keep the sleeve on its own side of the joint. On a folded arm the
   // hand comes towards the viewer, so draw it over the sleeve.
-  function arm(shoulder, elbow, wrist, handName, prop, bend = handBend(handName)) {
+  function arm(shoulder, elbow, wrist, handName, prop, bend = handBend(handName), layer = '') {
     const side = shoulder[0] < 0 ? 1 : -1;
     const turn = Math.atan2(wrist[0]-elbow[0], elbow[1]-wrist[1])*180/Math.PI;
     const contrast = P.front === 'varsity' || P.front === 'overalls';
@@ -599,7 +616,7 @@ export function kit(P, { allowWinks = false } = {}) {
       (side < 0 ? `<g transform="scale(-1 1)">${hands[handName]}</g>` : hands[handName])+(props[prop] ?? '');
     // Let the skin run through the wrist without drawing a bracelet across it.
     const join = !prop && !long ? line(P.skin,10.5,'M0 0V2') : '';
-    return armArt+`<g transform="translate(${wrist}) rotate(${angle}) scale(1.06)">${palm}${join}</g>`;
+    return armArt+layer+`<g transform="translate(${wrist}) rotate(${angle}) scale(1.06)">${palm}${join}</g>`;
   }
   // Draw garment details around the centre seam. The far panel narrows with the turn.
   function garment(turn, x, back) {
@@ -669,7 +686,7 @@ export function kit(P, { allowWinks = false } = {}) {
   // `turn` slides the front of the clothing toward the side the character faces. Since 2026-12-10 the body turns with
   // the head, not only the head on a front-on body: the front slides further, the side of the torso that swings into
   // view is shaded, and `figure` draws the torso and arms narrower (TURN_SQUASH), as shoulders seen at an angle are.
-  function body(turn = 0, plain = false) {
+  function body(turn = 0, plain = false, trail = 0) {
     const x = turn*26, half = 15-Math.abs(turn)*5, w = P.waist, p = P.paunch ?? 0, clip = `body${serial++}`;
     const outline = `M-34 0C${-w} 3 ${-w-4-p} ${30+p*5} ${-w-p*.4} 130Q0 ${137+p*.6} ${w+p*.4} 130C${w+4+p} ${30+p*5} ${w} 3 34 0Q0 9 -34 0Z`;
     let inside = garment(turn, x, false);
@@ -684,7 +701,7 @@ export function kit(P, { allowWinks = false } = {}) {
     // Added 2026-11-26, all optional and all drawn inside the body's outline: stripes across a top, a tie, a necklace,
     // a sleeveless vest over the top (with reflective bands if `hiVis`), an apron, and a robot's chest panel.
     if (P.stripes) inside = [...Array(8)].map((_, i) => `<rect x="-90" y="${12+i*17}" width="180" height="7.5" fill="${P.stripes}"/>`).join('')+inside;
-    if (P.tie && (P.front === 'shirt' || P.front === 'open')) inside += `<path fill="${P.tie}" stroke="${C.ink}" stroke-opacity=".25" stroke-width="1" d="M${x-4.5} 5H${x+4.5}L${x+3} 14L${x+7.5} 64L${x} 74L${x-7.5} 64L${x-3} 14Z"/>`;
+    if (P.tie && (P.front === 'shirt' || P.front === 'open')) inside += `<path${trail ? ` transform="rotate(${-trail} ${x} 5)"` : ''} fill="${P.tie}" stroke="${C.ink}" stroke-opacity=".25" stroke-width="1" d="M${x-4.5} 5H${x+4.5}L${x+3} 14L${x+7.5} 64L${x} 74L${x-7.5} 64L${x-3} 14Z"/>`;
     if (P.vest) inside += `<path fill="${P.vest}" d="M-90 -8H${x-7}L${x-4} 142H-90ZM90 -8H${x+7}L${x+4} 142H90Z"/>`+line(P.vestShade ?? P.topShade, 1.6, `M${x-7} -4L${x-4} 142M${x+7} -4L${x+4} 142`)+
       (P.hiVis ? `<path fill="#eef1f2" d="M-90 78H${x-5}V88H-90ZM90 78H${x+5}V88H90ZM-90 104H${x-4.6}V114H-90ZM90 104H${x+4.6}V114H90Z"/>` : '');
     if (P.necklace) inside += line(P.necklace, 2, `M${x-13} 3Q${x} 27 ${x+13} 3`)+`<circle cx="${x}" cy="16.5" r="3.4" fill="${P.necklace}"/>`;
@@ -733,7 +750,9 @@ export function kit(P, { allowWinks = false } = {}) {
       const ankle = x-toe*.43-side*3*(1-Math.abs(turn)), bottom = y-10;
       let path = `M${hip} 126L${ankle} ${bottom}`, shorts = `M${hip} 126L${ankle} 176`;
       if (stride) {
-        const knee = [(hip+ankle)/2+bend, (126+bottom)/2];
+        const simple = [(hip+ankle)/2, (126+bottom)/2];
+        const knee = stride.heading ? mixPoint(simple,
+          joint([hip,126],[ankle,bottom],69,68,-bend),.88*stride.amount) : [simple[0]+bend,simple[1]];
         const thigh = mixPoint([hip,126],knee,.78), shin = mixPoint(knee,[ankle,bottom],.22);
         path = `M${hip} 126L${thigh}Q${knee} ${shin}L${ankle} ${bottom}`;
         shorts = `M${hip} 126L${mixPoint([hip,126],knee,.735)}`;
@@ -741,14 +760,45 @@ export function kit(P, { allowWinks = false } = {}) {
       const far = stride && index === 0;
       // The instep shifts with the turn. The sole keeps the same floor height.
       const instep = ankle-x;
-      const shoe = `<g transform="translate(${x} ${y}) rotate(${angle ?? 0})">`+
+      const floor = stride?.heading ? `<ellipse cx="${x}" cy="${270-stride.dip+8}" rx="20" ry="3.8" fill="#251e22" opacity="${.19*stride.amount*(1-Math.min(1,Math.abs(angle)/19))}"/>` : '';
+      const shoe = floor+`<g transform="translate(${x} ${y}) rotate(${angle ?? 0})">`+
         shape(P.shoe,P.shoeShade,`M-18 6Q-21 -3 -12 -6L${instep-6} -11H${instep+6}L11 -6Q21 -3 18 6Q17 9 12 9H-13Q-17 9 -18 6Z`)+
         line(P.shoeShade,2,'M-17 5H17')+'</g>';
       const leg = bare ? tube(path,15,calf,calfEdge)+(P.bottom === 'shorts' ? tube(shorts,22,P.legs,P.legsShade) : '') :
         tube(path,21,P.legs,P.legsShade);
       const shadow = far ? `<g opacity="${.24*stride.amount}">${line('#231d24',bare ? 15 : 21,path)}</g>` : '';
       return leg+shadow+shoe;
-    }).join('')+(P.bottom === 'skirt' || P.bottom === 'dress' ? skirt(turn) : '')+tail(turn);
+    }).join('')+hem(turn,stride?.cloth);
+  }
+  function hem(turn,cloth) {
+    const fabric = (P.bottom === 'skirt' || P.bottom === 'dress' ? skirt(turn) : '')+tail(turn);
+    return cloth && fabric ? `<g transform="rotate(${cloth} 0 123)">${fabric}</g>` : fabric;
+  }
+  // During a change of level keep both soles on the same marks. The thighs
+  // come forward (and shorten in projection) while the knees move apart.
+  function changingLevel(turn, sit) {
+    const gap = 17-Math.abs(turn)*10, toe = turn*15, floor = 270-32*sit;
+    const back = -turn*48*sit, across = turn*44*sit;
+    const drape = bare && P.bottom !== 'shorts' || P.front === 'kurta' || P.long;
+    const leg = [-1,1].map(side => {
+      const x = side*(gap+3)+toe, hip = [side*gap+back,126];
+      const knee = [side*(gap+6*sit)+across+toe*.45,195-49*sit];
+      const path = `M${hip}L${knee}L${x} ${floor-9}`;
+      const round = drape ? '' : `<g opacity="${sit}">${tube(`M${hip}L${knee}`,28,P.legs,P.legsShade)}</g>`;
+      return tube(path,bare ? 15 : 21,bare ? calf : P.legs,bare ? calfEdge : P.legsShade)+round+
+        (P.bottom === 'shorts' ? tube(`M${hip}L${mixPoint(hip,knee,.78)}`,22,P.legs,P.legsShade) : '')+
+        oval(P.shoe,P.shoeShade,x,floor,19,9.5);
+    }).join('');
+    if (!drape) return leg;
+    // Cloth folds over the lap. Keep the waistband on the retreating hips
+    // while the bottom edge follows the knees toward the viewer.
+    const coat = P.long || P.front === 'kurta';
+    const [fill,edge] = coat ? [P.top,P.topShade] : cloth;
+    const y = mix(coat ? 132+(P.long ?? .42)*122 : hemY,165,sit);
+    const w = P.waist, hem = mix(w+5,w*.84,sit);
+    const fold = shape(fill,edge,`M${back-w} 118H${back+w}Q${back+w+5} 134 ${across+hem} ${y-8}Q${across+hem+1} ${y+10} ${across} ${y+4}Q${across-hem-1} ${y+10} ${across-hem} ${y-8}Q${back-w-5} 134 ${back-w} 118Z`);
+    const crease = `<g opacity="${sit*.72}">${line(edge,2,`M${back-w+6} 132Q${across} 153 ${across+hem-23} 143`)}</g>`;
+    return leg+fold+crease;
   }
   // Legs of someone sitting on a sofa or bench, seen from the front: the thighs point at the viewer, so each is
   // a rounded knee over the lap, with the shin hanging below it. Drawn over the body's hem. Feet land at y 238.
@@ -760,9 +810,9 @@ export function kit(P, { allowWinks = false } = {}) {
   }
   // The acting figure: seated behind a table, standing with legs, or (sitting) on a seat with legs in view.
   // The near arm is the screen-left one.
-  function figure({ elbow, wrist, hand, bend, prop, farProp, far = REST_FAR, over = false, standing = false, sitting = false, stride, turn = .55, look, mouth, gaze, lid, brow, mirrored = false, tilt = 0, bob = 0, lean = 0, breath = 0, shift = 0, depth = 0, yaw = 0, face, squint = 0 }) {
+  function figure({ transfer, hips, speech, trail = 0, posture = null, elbow, wrist, hand, bend, prop, farProp, far = REST_FAR, over = false, standing = false, sitting = false, stride, turn = .55, look, mouth, gaze, lid, brow, mirrored = false, tilt = 0, bob = 0, lean = 0, breath = 0, shift = 0, depth = 0, yaw = 0, face, squint = 0 }) {
     // A soft shadow under the feet keeps a standing figure on the floor. Some people always hold something.
-    const shadow = standing ? `<ellipse cx="0" cy="${sitting ? 242 : 273}" rx="46" ry="8" fill="#1d2420" opacity=".13"/>` : '', held = prop ?? P.holds?.[standing && !sitting ? 'standing' : 'seated'];
+    const shadow = standing ? `<ellipse cx="0" cy="${posture !== null ? 273-32*posture : sitting ? 242 : 273}" rx="46" ry="8" fill="#1d2420" opacity=".13"/>` : '', held = prop ?? P.holds?.[standing && !sitting ? 'standing' : 'seated'];
     // Shoulders seen at an angle are narrower: the torso and both arms are drawn slimmer the further the body turns.
     const slim = art => `<g transform="scale(${(1-TURN_SQUASH*Math.abs(turn)).toFixed(3)} 1)">${art}</g>`;
     // Pivot the upper body at the hip. Feet and shadow stay planted, and a glance turns only the head.
@@ -774,16 +824,42 @@ export function kit(P, { allowWinks = false } = {}) {
     const limit = Math.max(.78,Math.abs(turn));
     const headTurn = Math.max(-limit, Math.min(limit, turn+yaw));
     const endPivot = pivot ? '</g>' : '';
-    const lap = sitting ? endPivot+sitLegs(turn)+pivot : '';
+    const lap = sitting && posture === null ? endPivot+sitLegs(hips ?? turn)+pivot : '';
     // Draw the trailing shoulder behind the shirt as the walker turns side on.
     const farArm = slim(arm(FAR, far.elbow, far.wrist, far.hand, farProp, far.bend));
-    const nearArm = slim(arm(NEAR, elbow, wrist, hand, held, bend));
+    let cap;
+    let nearArm;
+    if (transfer && (transfer.carrying || transfer.grip > 0)) {
+      // Brim centre is (0,-90) in the head drawing. Rotate both the grip
+      // and hat about that point and carry them through the same head pivot.
+      const { fit, show, carrying, grip } = transfer;
+      const arc = Math.sin(Math.PI*fit);
+      const x = -69*(1-fit)-29*arc, y = mix(136-108*show,-90,fit)-52*arc;
+      const angle = 17*(1-fit), a = rad(angle);
+      if (carrying) cap = { fit };
+      const layer = !carrying ? '' : `<g transform="translate(0 ${-2-breath*1.4}) scale(${headScale}) translate(0 ${bob}) rotate(${tilt}) translate(${x} ${y}) rotate(${angle}) translate(0 90)">`+
+        baseballCap(Math.sin(rad(65*headTurn))*fit,mirrored,'#1f3f8f','#162d68','VC')+'</g>';
+      const gx=x-34*Math.cos(a)-8*Math.sin(a), gy=y-34*Math.sin(a)+8*Math.cos(a);
+      const h=rad(tilt);
+      const anchor=[headScale*(gx*Math.cos(h)-gy*Math.sin(h)),-2-breath*1.4+headScale*(bob+gx*Math.sin(h)+gy*Math.cos(h))];
+      const target=carrying ? anchor : mixPoint(poseOf('rest',standing && !sitting).wrist,anchor,grip);
+      if (!carrying) target[0] -= 55*4*grip*(1-grip);
+      const hinge=joint(NEAR,target,69,68,-1);
+      const armElbow=carrying ? mixPoint([-77,82],hinge,smooth((show-.25)/.75)) :
+        mixPoint(elbow,hinge,grip);
+      const rotation=Math.atan2(target[0]-armElbow[0],armElbow[1]-target[1])*180/Math.PI;
+      nearArm=arm(NEAR,armElbow,target,grip>.55 ? 'brim' : grip>.15 ? 'opening' : hand,
+        undefined,mix(bend,angle+tilt+10-rotation,grip),layer);
+      over = true;
+    } else nearArm = slim(arm(NEAR, elbow, wrist, hand, held, bend));
     const profile = stride?.loose && !held && !farProp && !over && Math.abs(turn) > .5;
     const backArm = profile ? (turn > 0 ? farArm : nearArm) : '';
     const arms = profile ? (turn > 0 ? nearArm : farArm) : farArm+(over ? '' : nearArm);
+    const contact = speech && !machine ? `<ellipse cx="${headTurn*3}" cy="4" rx="19" ry="${4+speech.jaw*.3}" fill="#362327" opacity=".1"/>` : '';
+    const slide = posture ? `<g transform="translate(${-(hips ?? turn)*48*posture} 0)">` : '';
     const root = stride ? `${shadow}<g transform="translate(0 ${stride.dip})">` : `<g transform="rotate(${lean})">${shadow}`;
-    return `${root}${backArm}${standing && !sitting ? legs(turn, stride) : ''}${pivot}${hood}${neck}<g transform="translate(0 ${-breath})">${slim(body(turn))}${phones}${wrap}</g>${lap}${arms}`+
-      `<g transform="translate(0 ${-2-breath*1.4}) scale(${headScale})">${head({ turn:headTurn, look, mouth, gaze, lid, brow, face, squint, tilt, bob, mirrored })}</g>${over ? nearArm : ''}${endPivot}</g>`;
+    return `${root}${backArm}${posture !== null ? changingLevel(hips ?? turn,posture) : standing && !sitting ? legs(hips ?? turn, stride) : ''}${slide}${pivot}${hood}${neck}<g transform="translate(0 ${-breath})">${slim(body(turn,false,trail))}${phones}${wrap}${contact}</g>${lap}${arms}`+
+      `<g transform="translate(0 ${-2-breath*1.4}) scale(${headScale})">${head({ turn:headTurn, cap, speech, trail, look, mouth, gaze, lid, brow, face, squint, tilt, bob, mirrored })}</g>${over ? nearArm : ''}${endPivot}${slide ? '</g>' : ''}</g>`;
   }
   // The same person from behind, for the near edge of someone else's shot.
   function behind() {
@@ -840,6 +916,9 @@ export function poseOf(name, standing) {
 export const motionStrengths = { subtle:.6, normal:1, bold:1.35 };
 export const motions = {
   // Dialogue accents. Prefer one clear action, with a longer return than onset.
+  'catch-on': { label:'Pause in recognition', frames:27, quiet:[[3,1],[22,1]], eyesY:[[4,-2],[14,-2]], bob:[[5,1],[12,-3.4],[19,-2.5]], breath:[[12,2],[17,1.6]] },
+  'shift-weight': { label:'Settle onto one foot', frames:47, shift:[[6,-1.8],[21,9],[34,8]], tilt:[[16,-1.6],[31,-1]], breath:[[10,1.1],[24,-1.5]] },
+  'draw-back': { label:'Hesitate mid-gesture', frames:25, wristX:[[6,-4],[15,12],[20,9]], wristY:[[7,-5],[17,7]], tilt:[[15,1.8]] },
   'nod-once': { label:'Nod once', frames:19, bob:[[3,-1.5],[8,6],[12,4]], tilt:[[9,1.5]] },
   'question': { label:'Tilt in curiosity', frames:32, tilt:[[9,-6],[19,-5]], bob:[[12,-2.5],[19,-2]] },
   'chin-up': { label:'Lift the chin', frames:31, bob:[[9,-6],[19,-5]], breath:[[10,1.5],[20,1]] },
@@ -969,6 +1048,89 @@ export function walkCue(set, mark, target, seconds) {
   return { from:0, to:x-mark.x, y, scale, frames };
 }
 
+// Opt in per actor and cut. Durations are in frames. The authored line stays
+// on its original clock regardless of who is quick or slow to react.
+export const performances = {
+  reserved: { turn:11, gesture:13, reach:.74, step:59, weight:.75 },
+  natural:  { turn:9, gesture:10, reach:.9, step:68, weight:1 },
+  eager:    { turn:7, gesture:8, reach:1, step:73, weight:1.12 },
+};
+const clamp = (n, lo, hi) => Math.max(lo,Math.min(hi,n));
+
+// Compute the start of each transition from where the preceding one actually
+// reached. Sampling is independent of playback order, even for interrupted turns.
+function blendTrack(keys, frame, sample, span) {
+  const i = keys.findLastIndex(key => key.frame <= frame);
+  if (i < 0) return sample(keys[0],0);
+  const key = keys[i];
+  if (!i || frame >= key.frame+span) return sample(key,frame);
+  const value = blendTrack(keys,key.frame-1,sample,span);
+  return mix(value,sample(key,frame),smooth((frame-key.frame)/span));
+}
+
+// A moving partner is sampled from their marks and feet alone. Looking back
+// never creates a recursive dependency between two actors' performances.
+function attention(actor, at, position, actors) {
+  const { turn } = actor.performance, flip = actor.flip ? -1 : 1;
+  const point = (key,frame) => {
+    const other = actors.find(person => person.id === key.target);
+    if (!other) return { x:key.facing, y:key.down ? 5 : key.up ? -5 : 0 };
+    const target = walkAt(other,frame,0), here = frame === at ? position : walkAt(actor,frame,0);
+    const chin = (p,person) => p.y+p.k*(32*(blendTrack(person.postures,frame,k=>k.sit,18)-Number(Boolean(person.sitting)))-68);
+    const dx = target.x-here.x, dy = chin(target,other)-chin(here,actor);
+    return { x:.61*clamp(dx/85,-1,1), y:clamp(dy/Math.max(120,Math.abs(dx))*8,-4.8,4.8) };
+  };
+  const eyes = (axis,frame) => blendTrack(actor.focus,frame,(key,f)=>point(key,f)[axis],3);
+  const facing = frame => blendTrack(actor.turns,frame,(key,f)=>point(key,f).x,turn);
+  const down = blendTrack(actor.focus,at,key=>Number(Boolean(key.down)),4);
+  const pitch = blendTrack(actor.turns,Math.max(0,at-2),key=>key.down ? 3.2 : key.up ? -3 : 0,turn);
+  const head = facing(Math.max(0,at-2)), chest = facing(Math.max(0,at-5))*.74;
+  const stride = position.stride;
+  const walk = stride?.amount ?? 0;
+  const headTurn = mix(head,stride?.heading ?? head,walk);
+  const lastWalk = actor.walks.findLast(w => w.frame+w.frames <= at);
+  const stance = lastWalk?.endFacing ?? actor.walks[0]?.startFacing ?? facing(0)*.74;
+  const torso = mix(chest,stride?.heading ?? chest,walk)+(stride?.twist ?? 0);
+  // A soft counter-movement keeps the dots on target as the face catches up.
+  const dx = (eyes('x',at)-headTurn)*(1-walk);
+  const pull = flip*(facing(Math.max(0,at-6))-facing(Math.max(0,at-10)));
+  return {
+    torso, hips:flip*mix(stance,stride?.heading ?? stance,walk), yaw:flip*(headTurn-torso), down,
+    gaze:[flip*clamp(10*dx,-6.5,6.5),eyes('y',at)*(1-walk)],
+    trail:clamp(-4*pull+(stride?.cloth ?? 0),-5,5),
+    tilt:clamp(pull*2,-2,2)+pitch,
+    shift:flip*(head-chest)*9+(stride?.shift ?? 0),
+  };
+}
+
+// A short window around the measured cue lets the jaw anticipate the next
+// vowel. The lips still close on the exact recorded frame for M, B and P.
+function articulation(cueOf, at) {
+  const size = { X:10, A:10, B:12, C:13, D:13.5, E:9.5, F:5, G:11, H:13 };
+  const cue = cueOf(at);
+  let open = 0, width = 0;
+  for (const [d,w] of [[-2,.07],[-1,.22],[0,.51],[1,.16],[2,.04]]) {
+    const key = cueOf(at+d);
+    open += (openness[key] ?? 0)*w;
+    width += (size[key] ?? 10)*w;
+  }
+  const voiced = cue !== 'X' && cue !== 'A';
+  return { jaw:cue === 'A' ? 0 : 3.6*open,
+    width:voiced ? clamp(width/(size[cue] ?? 10),.78,1.25) : 1,
+    height:voiced ? clamp((open+.1)/((openness[cue] ?? 0)+.1),.57,1.4) : 1 };
+}
+
+// Solve a joint from both ends of a limb. The authored elbow chooses which
+// side of the shoulder-to-hand line to bend toward. A shorter projected limb
+// can point out of the picture plane without stretching to meet a target.
+function joint(a,b,upper,lower,side) {
+  const x=b[0]-a[0], y=b[1]-a[1], length=Math.hypot(x,y);
+  if (length < .001) return [a[0]+side*upper,a[1]];
+  const along = clamp((upper*upper-lower*lower+length*length)/(2*length),0,length);
+  const height = Math.sqrt(Math.max(0,upper*upper-along*along))*side;
+  return [a[0]+(along*x-height*y)/length,a[1]+(along*y+height*x)/length];
+}
+
 // Footfalls are fixed points in the room, independent of the frame being drawn.
 // The body covers half a step at either end, then travels at a steady pace.
 // During step i one shoe stays at mark i while its partner passes it from i-1 to i+1.
@@ -980,7 +1142,8 @@ function walkAt(actor, at, facing) {
   const age = at-walk.frame;
   if (age >= walk.frames || !dir) return { ...finish, facing };
   const distance = Math.abs(walk.to-walk.from);
-  const count = 1+Math.max(1, Math.round(distance/(68*(actor.k+finish.k)/2)));
+  const style = actor.performance;
+  const count = 1+Math.max(1, Math.round(distance/((style?.step ?? 68)*(actor.k+finish.k)/2)));
   const phase = age*count/walk.frames, step = Math.floor(phase), u = phase-step;
   const travel = step === 0 ? u*u/2 : step === count-1 ? count-1-(1-u)**2/2 : phase-.5;
   const point = fraction => ({
@@ -988,13 +1151,17 @@ function walkAt(actor, at, facing) {
     y:mix(actor.y,finish.y,fraction),
     k:mix(actor.k,finish.k,fraction),
   });
-  const pos = point(travel/(count-1));
+  // Ease the centre of mass into and out of each supporting step. Foot
+  // contacts below stay in world space, including a walk toward the camera.
+  const roll = style ? .04*Math.sin(2*Math.PI*u)*smooth(phase)*smooth(count-phase) : 0;
+  const pos = point(clamp((travel-roll)/(count-1),0,1));
   const amount = smooth(phase)*smooth(count-phase);
   const turn = mix(facing,dir*.74,amount), local = flip*dir;
   const swing = (step%2 ? -1 : 1)*local;
   const pass = Math.sin(Math.PI*u)**2;
   // The hips are lowest as the heel meets the floor. The shadow stays at floor height.
-  const dip = (3.5-4.5*pass)*amount;
+  const pressure = style ? style.weight*(5.1-6.2*pass) : 3.5-4.5*pass;
+  const dip = pressure*amount;
   const feet = [-1,1].map(side => {
     const contact = i => {
       const a = point(Math.max(0,Math.min(1,i/(count-1))));
@@ -1004,12 +1171,25 @@ function walkAt(actor, at, facing) {
     };
     const moving = side === swing;
     const [x,y] = moving ? mixPoint(contact(step-1),contact(step+1),smooth(u)) : contact(step);
-    const lift = moving ? 16*pass : 0;
+    const lift = moving ? (style ? 16*style.weight : 16)*pass : 0;
+    if (style) {
+      // Pivot the free shoe about its toe at release and its heel on landing.
+      const rock = moving ? Math.sin(2*Math.PI*u) : 0;
+      const angle = local*rock*(rock > 0 ? 18 : 12);
+      return { side, x:flip*(x-pos.x)/pos.k, y:(y-pos.y)/pos.k-dip-lift-16*Math.abs(Math.sin(rad(angle))),
+        angle, lift, bend:local };
+    }
     return { side, x:flip*(x-pos.x)/pos.k, y:(y-pos.y)/pos.k-dip-lift,
       bend:local*(3*amount+lift*1.65), angle:moving ? local*12*Math.sin(2*Math.PI*u)*pass : 0 };
   });
   const swingX = -40*Math.cos(Math.PI*phase)*amount;
-  return { ...pos, facing:turn, stride:{ feet, dip, amount, swingX } };
+  if (!style) return { ...pos, facing:turn, stride:{ feet, dip, amount, swingX } };
+  const rhythm = Math.PI*phase;
+  return { ...pos, facing:turn, stride:{ feet, dip, amount, heading:dir*.74,
+    swingX:-36*Math.cos(rhythm-.22)*amount*style.weight,
+    twist:.074*Math.cos(rhythm-.25)*amount, balance:dip*.46,
+    shift:local*(5*style.weight+3.8*Math.sin(rhythm))*amount,
+    cloth:-local*(2.4+2.2*Math.sin(rhythm-.38))*amount } };
 }
 
 // Read one cut's beats into a list of dated states per character.
@@ -1020,8 +1200,10 @@ function direct(cut, lines, extra, ids, place, seated, known) {
     SEATS[target] && SEATS[id] ? Math.sign(SEATS[target]-SEATS[id])*.6 : 0;
   return ids.map((id, order) => {
     const beats = cut.beats.filter(beat => beat.id === id).map(beat => ({ ...beat, frame:Math.round(beat.at*FPS) }));
+    const style = beats.find(b=>b.action === 'performance' && b.frame === 0)?.arg;
+    const performance = Object.hasOwn(performances,style) ? performances[style] : null;
     // In a shared shot, anyone without a directed look turns to whoever is speaking.
-    if (ids.length > 1 && !beats.some(beat => beat.action === 'look')) {
+    if (ids.length > 1 && !beats.some(beat => beat.action === 'look' || (performance && beat.action === 'focus'))) {
       for (const line of lines) if (line.character !== id && ids.includes(line.character)) beats.push({ frame:Math.max(0, line.startFrame-cut.from), action:'look', arg:line.character });
     }
     // Acting added for this render sits on top of the cut sheet's beats.
@@ -1034,8 +1216,28 @@ function direct(cut, lines, extra, ids, place, seated, known) {
     beats.sort((a, b) => a.frame-b.frame);
     const faces = faceTrack(beats);
     let state = { pose:'rest', facing:home(id), down:false, up:false, rest:null, closed:false, rise:0, step:0, inward:0 };
+    const turns = [{ frame:0, facing:state.facing }], focus = [...turns];
+    const postures = [{ frame:0, sit:Number(Boolean(place(id).sitting)) }];
+    const add = (list,key) => {
+      if (list.at(-1).frame === key.frame) list.pop();
+      list.push(key);
+    };
     const snaps = [{ frame:0, state }], flickers = [], walks = [], cues = [];
     for (const beat of beats) {
+      if (beat.action === 'performance') continue;
+      if (beat.action === 'posture') {
+        if (performance && !seated && ['sit','stand'].includes(beat.arg))
+          add(postures,{ frame:beat.frame, sit:Number(beat.arg === 'sit') });
+        continue;
+      }
+      if (performance && (beat.action === 'look' || beat.action === 'focus')) {
+        const key = { frame:beat.frame, target:beat.arg, down:['down','screen'].includes(beat.arg),
+          up:beat.arg === 'up', facing:known(beat.arg) ? toward(id,beat.arg) :
+            beat.arg === 'interviewer' ? (id === 'ch002' ? -.3 : .3) : 0 };
+        add(focus,key);
+        if (beat.action === 'look') add(turns,key);
+      }
+      if (beat.action === 'focus') continue;
       // A motion must never start a new pose transition, even when it begins mid-gesture.
       if (beat.action === 'motion') {
         if (Object.hasOwn(motions, beat.arg)) cues.push({ frame:beat.frame, motion:motions[beat.arg],
@@ -1076,6 +1278,11 @@ function direct(cut, lines, extra, ids, place, seated, known) {
       const end = snaps.findLast(snap => snap.frame <= walk.frame+walk.frames).state;
       walk.startFacing = start.facing;
       walk.endFacing = walk.scale && end.target !== undefined ? Math.sign(end.target-place(id).x-walk.to)*.6 : end.facing;
+      if (performance) {
+        const facing = (state,x) => state.target === undefined ? state.facing : .61*clamp((state.target-x)/85,-1,1);
+        walk.startFacing = facing(start,place(id).x+walk.from)*.74;
+        walk.endFacing = facing(end,place(id).x+walk.to)*.74;
+      }
     }
     // Timed eye acting owns the eyelids. The automatic blink is held off while a wink or closed eyes are on, and for
     // 14 frames either side, or a blink landing on a wink reads as both eyes closing (seen 2026-11-12).
@@ -1085,8 +1292,13 @@ function direct(cut, lines, extra, ids, place, seated, known) {
     });
     for (const { frame, motion } of cues) if (motion.blink) calm.push([frame-14,frame+motion.frames+14]);
     // A glance or a change of mouth mid-gesture must not restart the arm.
+    if (performance) {
+      for (const {frame} of focus) if (frame) calm.push([frame-4,frame+performance.turn+5]);
+      for (const {start} of faces) if (start) calm.push([start-3,start+8]);
+      for (const {frame,motion} of cues) if (motion.quiet) calm.push([frame,frame+motion.frames]);
+    }
     const arms = snaps.filter(({ state }, i) => !i || state.pose !== snaps[i-1].state.pose || state.hold !== snaps[i-1].state.hold);
-    return { id, order, snaps, arms, faces, flickers, walks, calm, cues, ...place(id), standing:!seated, speech:lines.filter(line => line.character === id) };
+    return { id, order, performance, turns, focus, postures, snaps, arms, faces, flickers, walks, calm, cues, ...place(id), standing:!seated, speech:lines.filter(line => line.character === id) };
   });
 }
 
@@ -1127,13 +1339,15 @@ function wristAt(from, to, t, seated) {
   return [elbow[0]+radius*Math.cos(angle),elbow[1]+radius*Math.sin(angle)];
 }
 
-function actorAt(kits, actor, at, cut, clock) {
+function actorAt(kits, actor, at, cut, clock, actors) {
+  const style = actor.performance;
   const index = actor.snaps.findLastIndex(snap => snap.frame <= at), now = actor.snaps[index], before = actor.snaps[index-1] ?? now;
+  const posture = style && !actor.walks.length && (actor.postures.length > 1 || actor.postures[0].sit !== Number(Boolean(actor.sitting))) ? blendTrack(actor.postures,at,key=>key.sit,18) : null;
   const upright = actor.standing && !actor.sitting;   // someone sitting on a sofa uses the seated arm poses, hands in the lap
   const t = index ? settle((at-now.frame)/MOVE) : 1, s = now.state, p = before.state, pose = poseOf(s.pose, upright), from = poseOf(p.pose, upright);
   const seconds = clock/FPS, flip = actor.flip ? -1 : 1;
-  const line = actor.speech.find(item => cut.from+at >= item.startFrame && cut.from+at < item.endFrame);
-  const cueOf = frame => { if (!line) return 'X'; const sec = (cut.from+frame-line.startFrame)/FPS; return line.cues.find(([start, end]) => sec >= start && sec < end)?.[2] ?? 'X'; };
+  const speechLine = actor.speech.find(item => cut.from+at >= item.startFrame && cut.from+at < item.endFrame);
+  const cueOf = frame => { if (!speechLine) return 'X'; const sec = (cut.from+frame-speechLine.startFrame)/FPS; return speechLine.cues.find(([start, end]) => sec >= start && sec < end)?.[2] ?? 'X'; };
   const cue = cueOf(at), voice = [-2, -1, 0, 1, 2].reduce((sum, d) => sum+openness[cueOf(at+d)], 0)/5;
   // The shoulders can settle past a pose, but the face should stop at its target.
   let facing = mix(p.facing, s.facing, smooth((at-now.frame)/MOVE)), bob = .7*voice, gaze = [0, s.down ? 5 : s.up ? -6 : 0];
@@ -1143,8 +1357,10 @@ function actorAt(kits, actor, at, cut, clock) {
     facing = Math.sign(s.target-actor.x-route.to)*.6;
   const position = walkAt(actor, at, facing), { stride } = position;
   facing = position.facing;
+  const aim = style && attention(actor,at,position,actors);
+  if (aim) { facing = aim.torso; gaze = aim.gaze; }
   const m = actor.cues.length ? motionAt(actor.cues, at, flip) : still;
-  const life = 1-m.quiet;
+  const life = style ? 0 : 1-m.quiet;
   // Small unprompted life. A speaker shifts on each new phrase and now and then lifts a hand; listeners nod.
   const mine = actor.phrases.filter(mark => mark.who === actor.id && mark.frame <= at), heard = actor.phrases.findLast(mark => mark.who !== actor.id && mark.frame <= at);
   const sway = [0, 1.3, -.8, 1, -1.2], since = mine.length ? at-mine.at(-1).frame : 99;
@@ -1168,8 +1384,9 @@ function actorAt(kits, actor, at, cut, clock) {
   const blinkStart = at-blink;
   const steady = face.eyes || blinkStart < 4 || blinkStart+9 >= cut.to-cut.from ||
     actor.calm.some(([from,to]) => blinkStart+4 >= from && blinkStart <= to);
-  const restLid = s.down ? .4 : face.lid ?? 0;
-  let lid = s.closed ? 1 : blink < 5 && !steady ? mix(restLid,1,[.45,1,.85,.42,.12][blink]) : s.down ? .4 : undefined;
+  const resting = aim ? (aim.down ? mix(face.lid ?? 0,.4,aim.down) : undefined) : s.down ? .4 : undefined;
+  const restLid = resting ?? face.lid ?? 0;
+  let lid = s.closed ? 1 : blink < 5 && !steady ? mix(restLid,1,[.45,1,.85,.42,.12][blink]) : resting;
   if (!s.closed && !face.wink && (m.blink || m.squint)) {
     const narrowed = Math.min(.88, (lid ?? face.lid ?? 0)+m.squint);
     lid = Math.max(lid ?? 0, narrowed, m.blink);
@@ -1184,9 +1401,21 @@ function actorAt(kits, actor, at, cut, clock) {
   const armIndex = actor.arms.findLastIndex(snap => snap.frame <= at), arm = actor.arms[armIndex];
   const prior = (actor.arms[armIndex-1] ?? arm).state;
   const snap = prior.pose === 'snapready' && s.pose === 'snapped';
-  const duration = Math.min(snap ? 2 : MOVE, (actor.arms[armIndex+1]?.frame ?? Infinity)-arm.frame);
+  const duration = Math.min(snap ? 2 : style?.gesture ?? MOVE, (actor.arms[armIndex+1]?.frame ?? Infinity)-arm.frame);
   const armTime = armIndex ? smooth((at-arm.frame)/duration) : 1;
-  const poseH = shifted(pose, s.pose, s.hold), fromH = shifted(poseOf(prior.pose, upright), prior.pose, prior.hold);
+  const directed = (pose,state) => {
+    if (style && !state.hold && ['offer','explain','aside','consider'].includes(state.pose)) {
+      const reach = style.reach;
+      pose = { ...pose, wrist:mixPoint([-48,92],pose.wrist,reach), elbow:mixPoint([-58,82],pose.elbow,reach) };
+    }
+    if (posture !== null && state.pose === 'rest') {
+      const up=poseOf('rest',true), down=poseOf('rest',false);
+      const rest=(a,b)=>({ hand:'loose', elbow:mixPoint(a.elbow,b.elbow,posture), wrist:mixPoint(a.wrist,b.wrist,posture) });
+      pose={ ...rest(up,down), far:rest(up.far,down.far) };
+    }
+    return shifted(pose,state.pose,state.hold);
+  };
+  const poseH = directed(pose,s), fromH = directed(poseOf(prior.pose, upright),prior);
   // The hands need not be mirror images. Let one lead into and out of
   // a shrug or a clasp, but land both on time for the next authored cue.
   const stagger = name => name === 'beg' || name === 'shrug';
@@ -1213,9 +1442,52 @@ function actorAt(kits, actor, at, cut, clock) {
   const otherX = farX+m.wristX*clasp, otherY = farY+m.wristY*clasp;
   const offset = (point, x, y) => [point[0]+x, point[1]+y];
   const side = Math.max(-1,Math.min(1,flip*facing/.6));
+  const changing = actor.postures.findLast(key=>key.frame <= at);
+  const crouch = posture === null || !changing.frame ? 0 :
+    Math.sin(Math.PI*clamp((at-changing.frame+4)/22,0,1));
+  const seatedOffset = posture === null ? 0 : 32*(posture-Number(Boolean(actor.sitting)));
+  const speech = style && articulation(cueOf,at);
+  if (speech) {
+    const smile = f => f && ['J','S'].includes(f.mouth) ? 1 : 0;
+    speech.cheek = expression.from ? mix(smile(expression.from),smile(expression.to),smooth((at-expression.start)/7)) : smile(expression.to);
+  }
+  if (speech && cue === 'X' && !s.rest && expression.from && at-expression.start < 6) {
+    // Draw the changing corners of a closed mouth instead of cutting to a smile.
+    const shapes = { A:[-10,0,0,2,10,0], X:[-11,0,0,5,11,-1], S:[-11,2,3,7,13,-4],
+      N:[-10,3,0,-4,10,3], J:[-13,-3,0,10,13,-3] };
+    const a=shapes[expression.from.mouth], b=shapes[expression.to.mouth];
+    if (a && b) {
+      const [x,y,c,d,u,v] = a.map((n,i)=>mix(n,b[i],smooth((at-expression.start)/6)));
+      speech.curve = line(C.mouthLine,3,`M${x} ${y}Q${c} ${d} ${u} ${v}`);
+    }
+  }
+  // Inhale into a measured phrase, then release. A deliberate hold wins.
+  const inhaling = style ? actor.phrases.reduce((v, phrase) => {
+    const age = at-phrase.frame;
+    return phrase.who === actor.id && age > -7 && age < 21 ?
+      Math.max(v,smooth((age+7)/7)*(1-smooth(age/21))) : v;
+  },0)*(1-m.quiet) : 0;
+  // Approach and leave a hand pose on an arc. Aim from the shoulder
+  // toward the wrist, retaining projected foreshortening at both key poses.
+  const armElbow = (a,b,hand,time) => {
+    const point = mixPoint(a.elbow,b.elbow,time);
+    if (!style || !upright || ![prior.pose,s.pose].some(p=>['explain','offer','aside','consider'].includes(p))) return point;
+    const inside = prior.pose === 'consider' || s.pose === 'consider';
+    const solved = joint(NEAR,hand,60,48,inside ? 1 : -1);
+    return mixPoint(point,solved,.46*Math.sin(Math.PI*time));
+  };
+  const capPose = state => state.pose === 'capon' || state.pose === 'capshow';
+  let transfer;
+  if (style && (capPose(prior) || capPose(s)) && (s.hold === 'cap' || kit.spec?.hat === 'cap')) {
+    const carrying = s.hold === 'cap' && kit.spec?.hat !== 'cap';
+    const phase = prop => mix(Number(prop(prior)),Number(prop(s)),armTime);
+    transfer = { carrying, fit:carrying ? phase(p=>p.pose === 'capon') : 1,
+      show:phase(capPose), grip:carrying ? 1 : phase(p=>p.pose === 'capon') };
+  }
   const art = kit.figure({
+    transfer, hips:aim?.hips, speech, posture, trail:aim?.trail ?? 0,
     standing:actor.standing, sitting:actor.sitting, stride:stride && { ...stride, loose:loose === 1 },
-    elbow:offset(mixPoint(fromH.elbow, poseH.elbow, armTime), m.wristX*.55+nearX*.5, (m.wristY+m.bothY+nearY)*.38),
+    elbow:offset(armElbow(fromH,poseH,wrist,armTime), m.wristX*.55+nearX*.5, (m.wristY+m.bothY+nearY)*.38),
     wrist:[wrist[0]-8*beat+m.wristX+nearX, wrist[1]-lift+tap-18*beat+m.wristY+m.bothY+nearY],
     hand:beat > .3 && !s.hold ? 'open' : snap ? 'snap' : handAt(fromH.hand,poseH.hand,armTime),
     bend:bend(fromH,poseH,armTime),
@@ -1224,12 +1496,14 @@ function actorAt(kits, actor, at, cut, clock) {
       wrist:[farWrist[0]+otherX, farWrist[1]-tap+m.bothY+otherY], hand:handAt(fromH.far.hand,poseH.far.hand,farTime),
       bend:bend(fromH.far,poseH.far,farTime) },
     over:Boolean(half ? poseH.front : fromH.front),
-    shift:m.shift+side*m.approach, depth:m.approach*(1-Math.abs(side)), yaw:m.yaw, face, squint:m.squint,
+    shift:m.shift+side*m.approach+(aim?.shift ?? 0)+side*crouch*23,
+    depth:(m.approach+10*crouch)*(1-Math.abs(side)), yaw:m.yaw+(aim?.yaw ?? 0), face, squint:m.squint,
     turn:flip*facing, mirrored:flip<0, look:expression.look, lid, gaze, brow:m.brow, mouth:cue === 'X' ? s.rest ?? face.mouth : cue,
-    tilt:mix(from.tilt ?? 0, pose.tilt ?? 0, t)+life*accent+(s.down ? 4 : s.up ? -4 : 0)+.3*Math.sin(seconds*1.9+actor.order)+m.tilt,
-    lean:mix(p.inward, s.inward, t)*Math.sign(facing || 1)*flip+.45*Math.sin(seconds*1.2+1+actor.order*2), bob:bob+m.bob, breath:1.1*Math.sin(seconds*1.75+actor.order)+m.breath,
+    tilt:mix(from.tilt ?? 0, pose.tilt ?? 0, t)+life*accent+(aim ? aim.tilt+3*crouch : (s.down ? 4 : s.up ? -4 : 0)+.3*Math.sin(seconds*1.9+actor.order))+m.tilt,
+    lean:mix(p.inward, s.inward, t)*Math.sign(facing || 1)*flip+(style ? 0 : .45*Math.sin(seconds*1.2+1+actor.order*2)),
+    bob:bob+m.bob-(stride?.balance ?? 0), breath:(style ? 1.9*inhaling+(.38*(1-m.quiet))*Math.sin(seconds*1.75+actor.order) : 1.1*Math.sin(seconds*1.75+actor.order))+m.breath,
   });
-  const drawn = `<g transform="translate(${position.x} ${position.y+rise+6*step}) scale(${flip*k} ${k})">${art}</g>`;
+  const drawn = `<g transform="translate(${position.x} ${position.y+rise+6*step+seatedOffset*k}) scale(${flip*k} ${k})">${art}</g>`;
   // A mark can carry a box the figure is cropped to, as [left, top, width, height]: a webcam tile on a video call.
   if (!actor.clip) return drawn;
   const box = `crop${serial++}`, [bx, by, bw, bh] = actor.clip;
@@ -1310,7 +1584,7 @@ export function createScene({ timeline, acting = {}, kits, asset = name => name 
       const hit = cut.punches.findLastIndex(punch => seconds >= punch.at), punch = cut.punches[hit];
       const zoom = punch ? mix(cut.punches[hit-1]?.scale ?? 1, punch.scale, punch.duration ? smooth((seconds-punch.at)/punch.duration) : 1) :
         cut.move?.type === 'zoom' ? mix(1, cut.move.scale, smooth(at/Math.max(1, cut.to-cut.from-1))) : 1;
-      const figures = setup.actors.map(actor => actorAt(kits, actor, at, cut, at+setup.phase)).join('');
+      const figures = setup.actors.map(actor => actorAt(kits, actor, at, cut, at+setup.phase,setup.actors)).join('');
       // `ending` fades out to black over the last 13 frames; `credits` (2026-12-11) also fades in from black over the first 13.
       const fade = cut.angle === 'ending' ? smooth((clock-cut.to+14)/13) : cut.angle === 'credits' ? Math.max(smooth((clock-cut.to+14)/13), 1-smooth((clock-cut.from)/13)) : 0;
       // The room, then the light that falls on the room, then the cast and whatever stands in front of them.
