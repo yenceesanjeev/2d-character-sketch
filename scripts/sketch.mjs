@@ -30,6 +30,7 @@
 //          --retake <line id>[,<line id>]   record those lines again with the same words; the earlier takes go to voice/rejected/
 //          --captions bar|box|outline|pop|auto|off   caption every line in that style (overrides the sketch)
 //          --face <expression> --pose <pose> --frame wide|medium|close --set <room>   (say only)
+import { analyseSpeech, checkLips, loudnessOf, syncDialogue } from './lip-sync.mjs';
 import { renderPicture } from './frame-cache.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -45,7 +46,7 @@ import { CAPTION_STYLES, captionCues, captionSetting, captionSvg, srt } from './
 // The standalone sketch still has an explicitly directed one-wink routine.
 const createCast = specs => makeCast(specs, { allowWinks: true });
 const HERE = dirname(fileURLToPath(import.meta.url));
-const VERSION = '0.21.1';
+const VERSION = '0.22.0';
 const sha = (input) => createHash('sha256').update(input).digest('hex');
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -362,12 +363,12 @@ async function cuesFromLoudness(wav) {
 // Rhubarb Lip Sync: RHUBARB if set, then the PATH, then the folder install-rhubarb.sh puts it in.
 const rhubarbHome = () => process.env.RHUBARB_HOME ?? join(homedir(), '.2d-character-sketch', 'rhubarb');
 const rhubarbPath = () => process.env.RHUBARB ?? (onPath('rhubarb') ? 'rhubarb' : existsSync(join(rhubarbHome(), 'ready')) ? join(rhubarbHome(), 'rhubarb') : null);
-async function measure(wav) {
+const lipSource = (wav, text) => ({ wav, text, rhubarb: rhubarbPath(), cache: join(dirname(wav), 'lip-cache') });
+async function measure(wav, text) {
   const duration = Number((await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav])).toString());
-  const rhubarb = rhubarbPath();
-  if (rhubarb) {
-    const data = JSON.parse((await run(rhubarb, ['-f', 'json', '--machineReadable', wav])).toString());
-    return { duration, cues: data.mouthCues.map((cue) => [cue.start, cue.end, cue.value]), cuesFrom: 'rhubarb' };
+  if (rhubarbPath()) {
+    const { cues } = await analyseSpeech(lipSource(wav, text));
+    return { duration, cues, cuesFrom: 'rhubarb' };
   }
   return { duration, cues: await cuesFromLoudness(wav), cuesFrom: 'loudness' };
 }
@@ -552,7 +553,7 @@ async function speak(workspace, lines, specs, engine, options) {
     await run('ffmpeg', ['-v', 'error', '-y', '-i', source, '-ac', '1', '-ar', '48000', wav]);
     if (source !== job.source && !paid) await rm(source, { force: true });
     const sent = paid ? job.line.say.length : 0;
-    await writeFile(job.stem + '.json', JSON.stringify({ engine: job.engine, voice: job.voice, text: job.line.say, characters: sent, credits: cost, ...(await measure(wav)) }, null, 2) + '\n');
+    await writeFile(job.stem + '.json', JSON.stringify({ engine: job.engine, voice: job.voice, text: job.line.say, characters: sent, credits: cost, ...(await measure(wav, job.line.say)) }, null, 2) + '\n');
     // The take is saved, so the held reply is no longer needed.
     if (paid) await Promise.all([rm(source, { force: true }), rm(held(job) + '.json', { force: true })]);
     // The receipt counts only what this run sent; a held reply was paid for by an earlier run.
@@ -564,7 +565,7 @@ async function speak(workspace, lines, specs, engine, options) {
   if (rhubarbPath()) for (const job of jobs) {
     const saved = JSON.parse(await readFile(job.stem + '.json', 'utf8'));
     if (saved.cuesFrom !== 'loudness') continue;
-    await writeFile(job.stem + '.json', JSON.stringify({ ...saved, ...(await measure(job.stem + '.wav')) }, null, 2) + '\n');
+    await writeFile(job.stem + '.json', JSON.stringify({ ...saved, ...(await measure(job.stem + '.wav', job.line.say)) }, null, 2) + '\n');
     receipt.remeasured++;
   }
   const voiced = {};
@@ -1150,35 +1151,13 @@ function suspect(text, duration, cues) {
   return why;
 }
 
-// Lip sync, measured. A mouth that is shut while the voice is loud, or flapping in a silence, is the
-// first thing that makes a video look amateur, and nobody here can hear it. So each recording's loudness
-// is read frame by frame and set against the mouth shape drawn on that frame.
-async function loudnessOf(wav) {
-  const pcm = await run('ffmpeg', ['-v', 'error', '-i', wav, '-ac', '1', '-ar', '16000', '-f', 's16le', '-']);
-  const step = Math.round(16000 / FPS), levels = [];
-  for (let start = 0; start + step * 2 <= pcm.length; start += step * 2) {
-    let sum = 0;
-    for (let i = 0; i < step; i++) { const v = pcm.readInt16LE(start + i * 2) / 32768; sum += v * v; }
-    levels.push(Math.sqrt(sum / step));
-  }
-  const peak = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)] || 1;
-  return levels.map((level) => Math.min(1, level / peak));
-}
-const OPENNESS = { X: 0, A: 0.1, B: 0.3, C: 0.65, D: 1, E: 0.6, F: 0.4, G: 0.3, H: 0.5 };
-// levels: loudness per frame, 0 to 1. cues: [start, end, shape] in seconds. Returns what share of the loud
-// frames have a resting mouth, the longest such stretch, and what share of the silent frames have an open one.
+// A check on uncorrected cues for callers inspecting an old take.
 function lipSync(levels, cues) {
-  const shapeAt = (frame) => cues.find(([from, to]) => (frame + 0.5) / FPS >= from && (frame + 0.5) / FPS < to)?.[2] ?? 'X';
-  let loud = 0, shut = 0, run = 0, longest = 0, quiet = 0, open = 0;
-  levels.forEach((level, frame) => {
-    const shape = shapeAt(frame);
-    if (level >= 0.3) { loud++; if (shape === 'X') { shut++; run++; longest = Math.max(longest, run); } else run = 0; } else run = 0;
-    if (level < 0.05) { quiet++; if (OPENNESS[shape] >= 0.5) open++; }
+  const track = levels.map((_, i) => {
+    const time = (i + 0.5) / FPS;
+    return cues.find(([from, to]) => time >= from && time < to)?.[2] ?? 'X';
   });
-  const result = { shutWhileLoud: loud ? +(shut / loud).toFixed(2) : 0, longestShut: +(longest / FPS).toFixed(2), openWhileSilent: quiet ? +(open / quiet).toFixed(2) : 0, why: [] };
-  if (result.longestShut >= 0.3 || result.shutWhileLoud > 0.15) result.why.push(`mouth at rest for ${Math.round(result.shutWhileLoud * 100)}% of the loud part, ${result.longestShut} s at a stretch`);
-  if (quiet >= 8 && result.openWhileSilent > 0.5) result.why.push(`mouth open for ${Math.round(result.openWhileSilent * 100)}% of the silence`);
-  return result;
+  return checkLips(track.join(''), levels);
 }
 
 // The frame of a line to show on the contact sheet: the open mouth nearest the middle, so a pause
@@ -1186,6 +1165,10 @@ function lipSync(levels, cues) {
 const OPEN = { C: 1, D: 1, E: 1, H: 1 };
 function spokenFrame(line) {
   const middle = (line.endFrame - line.startFrame) / FPS / 2, centre = (cue) => (cue[0] + cue[1]) / 2;
+  if (line.lips) {
+    const open = [...line.lips].flatMap((key, i) => OPEN[key] || key === 'R' ? [i] : []);
+    if (open.length) return line.startFrame + open.sort((a,b) => Math.abs(a-middle*FPS)-Math.abs(b-middle*FPS))[0];
+  }
   const best = line.cues.filter((cue) => OPEN[cue[2]]).sort((a, b) => Math.abs(centre(a) - middle) - Math.abs(centre(b) - middle))[0];
   return Math.min(line.endFrame - 1, line.startFrame + Math.round((best ? centre(best) : middle) * FPS));
 }
@@ -1212,14 +1195,15 @@ async function build(workspace, sketch, name, options) {
   const listen = plan.lines.map((line) => ({ line, take: voiced[line.id] })).filter(({ take }) => take && ['elevenlabs', 'sarvam'].includes(take.engine))
     .map(({ line, take }) => ({ id: line.id, text: spoken(line.text), seconds: take.duration, why: suspect(line.text, take.duration, take.cues), file: relative(workspace, take.wav) })).filter((item) => item.why.length);
   // Lip sync: where each line's mouth shapes came from, and whether they sit on the sound.
-  const sync = { rhubarb: 0, loudness: 0, guessed: 0, flagged: [] };
-  for (const line of plan.lines) {
-    const take = voiced[line.id];
-    if (!take) { sync.guessed++; continue; }
-    sync[take.cuesFrom === 'rhubarb' ? 'rhubarb' : 'loudness']++;
-    const result = lipSync(await loudnessOf(take.wav), take.cues);
-    if (result.why.length) sync.flagged.push({ id: line.id, text: spoken(line.text), ...result });
-  }
+  const recorded = plan.lines.filter(line => line.wav);
+  const reports = await syncDialogue(recorded, line => lipSource(line.wav, line.text));
+  const sync = { rhubarb: 0, loudness: 0, guessed: plan.lines.length - recorded.length, flagged: [], reports };
+  reports.forEach((report, i) => {
+    const line = recorded[i];
+    const rough = report.method === 'previous cues' && voiced[line.id].cuesFrom !== 'rhubarb';
+    sync[rough ? 'loudness' : 'rhubarb']++;
+    if (report.why.length) sync.flagged.push({ text: spoken(line.text), ...report });
+  });
   const out = join(workspace, 'out', options.draft ? name + '-draft' : name), size = options.draft ? [W, H] : [W * 2, H * 2];
   await mkdir(out, { recursive: true });
   // Each scene has its own room. A backdrop is read once; the laptops are set just before a scene's rooms are drawn.
@@ -1293,7 +1277,7 @@ async function build(workspace, sketch, name, options) {
   });
   console.log(`Picture: ${work.drawn} frames drawn, ${work.reused} reused.`);
 
-  const talking = plan.lines.filter((line) => line.wav);
+  const talking = recorded;
   if (talking.length || effects.length) {
     const same = 'aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo';
     const filters = talking.map((line, i) => `[${i + 1}:a]aresample=48000,atrim=duration=${(line.endFrame - line.startFrame) / FPS},asetpts=PTS-STARTPTS,${same},adelay=${line.startFrame * 2000}S:all=1[a${i}]`);

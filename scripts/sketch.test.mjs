@@ -172,7 +172,8 @@ test('every stock reaction is described, uses known faces and poses, and fits it
 
 test('lip sync is measured: a resting mouth on loud frames and an open mouth in silence are flagged', () => {
   const loud = Array(24).fill(0.8), silence = Array(24).fill(0);
-  assert.deepEqual(lipSync([...loud, ...silence], [[0, 1, 'C'], [1, 2, 'X']]).why, []);
+  assert.deepEqual(lipSync([...loud, ...silence], [[0, 0.3, 'C'], [0.3, 0.7, 'D'], [0.7, 1, 'C'], [1, 2, 'X']]).why, []);
+  assert.match(lipSync([...loud, ...silence], [[0, 1, 'C'], [1, 2, 'X']]).why.join(), /one mouth shape for 24 frames/);
   assert.match(lipSync([...loud, ...silence], [[0, 0.4, 'C'], [0.4, 2, 'X']]).why.join(), /at rest for 5\d% of the loud part, 0\.5\d? s/);
   assert.match(lipSync([...loud, ...silence], [[0, 2, 'D']]).why.join(), /open for 100% of the silence/);
   // The same shapes slid half a second late: the voice starts on a shut mouth.
@@ -606,4 +607,42 @@ test('recorded line timing resolves mixed posture cues before an exit', () => {
     { hold: 2, acting: [{ who: 'ann', exit: 'left' }] },
   ] };
   assert.throws(() => compile(sketch, specs, {}), /sitting/);
+});
+
+test('lip timing follows the playback WAV and words and can reuse an earlier local measurement', async (t) => {
+  const { mkdtemp, readdir, rm, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { execFileSync } = await import('node:child_process');
+  const { analyseSpeech, syncDialogue } = await import('./lip-sync.mjs');
+  const folder = await mkdtemp(join(tmpdir(), 'sketch-lips-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const cache = join(folder, 'cache'), wav = join(folder, 'line.wav'), rhubarb = join(folder, 'reader');
+  const tone = (hz) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f='+hz+':d=0.25', '-ar', '48000', wav]);
+  tone(220);
+  // Simulate a recognizer with only JSON output. Check the actual words it receives.
+  await writeFile(rhubarb, [
+    '#!/bin/sh',
+    'while [ "$1" != "-d" ]; do shift || exit 2; done',
+    '[ "$(cat "$2")" = "Wait!" ] || exit 3',
+    'echo \'{"mouthCues":[{"start":0,"end":0.25,"value":"F"}]}\'',
+  ].join('\n'), { mode: 0o755 });
+  const options = { wav, cache, rhubarb, text: '[quiet] Wait!' };
+  const line = { id: 'ln001', startFrame: 35, endFrame: 41, cues: [[0, 0.25, 'B']] };
+  const [report] = await syncDialogue([line], () => options);
+  assert.equal(report.method, 'shapes');
+  assert.equal(line.lips, 'FFFFFF');
+  const reuse = { ...options, rhubarb: null, text: 'Wait!' };
+  const saved = await analyseSpeech(reuse);
+  assert.equal(saved.levels.length, 6);
+  await assert.rejects(analyseSpeech({ ...reuse, text: 'Wait again!' }), /unavailable/);
+  const [file] = await readdir(cache);
+  await writeFile(join(cache, file), '{');
+  await assert.rejects(analyseSpeech(reuse), /unavailable/);
+  assert.deepEqual(await analyseSpeech(options), saved);
+  tone(440);
+  const [fallback] = await syncDialogue([line], () => reuse);
+  assert.equal(fallback.method, 'previous cues');
+  assert.match(fallback.why.join(), /no detailed sound timings/);
+  assert.equal(line.lips, 'BBBBBB');
 });

@@ -44,6 +44,15 @@ export const mouths = {
   L:line(C.mouthLine, 3, 'M-8 3Q-4 -2 0 2T8 1'),
 };
 
+// Extra poses for a speaking screen or robot. Keep these sounds separate
+// from the permanent expressions Studio lets a user design.
+const screenLips = {
+  I:shape(C.teeth,C.mouthLine,'M-13 0Q0 -5 13 0Q0 10 -13 0Z'),
+  R:cavity(6,8)+teeth(6),
+  Q:oval(C.mouth,C.mouthLine,0,1,8,3.7),
+  Y:cavity(6,11)+teeth(9)+oval(C.tongue,C.mouthLine,0,4,5,2),
+};
+
 // ---- Expressions: only the lids and brows change. `near` is the eye closer to the camera --------
 const brows = (lift = 0, tilt = 0, arch = 2.5) => ({ lift, tilt, arch });
 const both = (lift, tilt, arch) => ({ near:brows(lift, tilt, arch), far:brows(lift, tilt, arch) });
@@ -408,7 +417,7 @@ export function kit(P, { allowWinks = false } = {}) {
       const drop = inner*browShape.tilt, span = 9.5*Math.max(.6, show);
       const brow = line(P.hair, 3.8, `M${x-span} ${browY-drop}Q${x} ${browY-browShape.arch} ${x+span} ${browY+drop}`);
       const bags = P.tiredEyes ? line(P.skinShade, 2, `M${cx-6} ${cy+ry+3}Q${cx} ${cy+ry+6.5} ${cx+6} ${cy+ry+3}`) : '';
-      if (closed >= (speech ? .8 : .95) || allowWinks && face.wink && inner === 1) return line(C.ink, 2.8, `M${cx-rx-2} ${cy+1}Q${cx} ${cy+5} ${cx+rx+2} ${cy+1}`)+brow+bags;
+      if (closed >= (speech && !speech.onlyLips ? .8 : .95) || allowWinks && face.wink && inner === 1) return line(C.ink, 2.8, `M${cx-rx-2} ${cy+1}Q${cx} ${cy+5} ${cx+rx+2} ${cy+1}`)+brow+bags;
       // Eyes that are not dots: closed in a smile, squeezed shut, or wide with the white showing.
       if (face.eyes === 'happy') return line(C.ink, 2.8, `M${cx-rx-2.5} ${cy+2}Q${cx} ${cy-6} ${cx+rx+2.5} ${cy+2}`)+brow+bags;
       if (face.eyes === 'squeeze') return line(C.ink, 2.8, `M${cx-inner*(rx+2.5)} ${cy-4.5}L${cx+inner*(rx+1.5)} ${cy}L${cx-inner*(rx+2.5)} ${cy+4.5}`)+brow+bags;
@@ -467,7 +476,7 @@ export function kit(P, { allowWinks = false } = {}) {
     const mx = R*.74*Math.sin(yaw*.9), squeeze = Math.max(.66, c);
     const lips = speech && !machine ?
       `<g transform="translate(${mx} ${-27+speech.jaw*.38}) scale(${squeeze*speech.width} ${speech.height})">${speech.curve ?? mouths[mouth]}</g>` :
-      `<g transform="translate(${mx} -27) scale(${squeeze} 1)">${mouths[mouth]}</g>`;
+      `<g transform="translate(${mx} -27) scale(${squeeze} 1)">${mouths[mouth] ?? screenLips[mouth]}</g>`;
     // Facial hair (2026-11-12). A beard covers the lower face inside the head's outline and leaves a patch of skin round
     // the mouth, so the mouth shapes stay readable. Stubble is the same area in close dots. A goatee is the chin only.
     const faceClip = `face${serial++}`, shadeId = `shade${serial++}`;
@@ -855,7 +864,7 @@ export function kit(P, { allowWinks = false } = {}) {
     const profile = stride?.loose && !held && !farProp && !over && Math.abs(turn) > .5;
     const backArm = profile ? (turn > 0 ? farArm : nearArm) : '';
     const arms = profile ? (turn > 0 ? nearArm : farArm) : farArm+(over ? '' : nearArm);
-    const contact = speech && !machine ? `<ellipse cx="${headTurn*3}" cy="4" rx="19" ry="${4+speech.jaw*.3}" fill="#362327" opacity=".1"/>` : '';
+    const contact = speech && !speech.onlyLips && !machine ? `<ellipse cx="${headTurn*3}" cy="4" rx="19" ry="${4+speech.jaw*.3}" fill="#362327" opacity=".1"/>` : '';
     const slide = posture ? `<g transform="translate(${-(hips ?? turn)*48*posture} 0)">` : '';
     const root = stride ? `${shadow}<g transform="translate(0 ${stride.dip})">` : `<g transform="rotate(${lean})">${shadow}`;
     return `${root}${backArm}${posture !== null ? changingLevel(hips ?? turn,posture) : standing && !sitting ? legs(hips ?? turn, stride) : ''}${slide}${pivot}${hood}${neck}<g transform="translate(0 ${-breath})">${slim(body(turn,false,trail))}${phones}${wrap}${contact}</g>${lap}${arms}`+
@@ -1120,6 +1129,44 @@ function articulation(cueOf, at) {
     height:voiced ? clamp((open+.1)/((openness[cue] ?? 0)+.1),.57,1.4) : 1 };
 }
 
+// Half width, opening, roundness, visible teeth and tongue. Both sides
+// of a transition come from this line alone, even when seeking backwards.
+const lipTargets = {
+  X:[10,0,.30,0,0], A:[10,0,.30,0,0], B:[11,4,.32,3,0],
+  C:[13,12,.40,3.5,.30], D:[13,18,.55,4,.42], E:[9,12,.68,2,.20],
+  F:[5,10,.97,0,0], G:[10,4,.46,4,0], H:[12,10,.48,3,.77],
+  I:[13,6,.33,3,.06], R:[8,9,.78,1,.05], Q:[8,5,.75,2,0], Y:[11,7,.46,2,.64],
+};
+function speakingLips(track, frame, feeling) {
+  const key=track[frame], current=lipTargets[key];
+  const values=[0,0,0,0,0];
+  // Start rounding two frames before the next sound. Preserve full lip
+  // seals and teeth-on-lip contact even between two very open vowels.
+  for (const [d,weight] of [[-2,.04],[-1,.18],[0,.49],[1,.23],[2,.06]]) {
+    const target=lipTargets[track[frame+d]] ?? lipTargets.X;
+    for(let i=0;i<values.length;i++) values[i]+=target[i]*weight;
+  }
+  const speech={width:1,height:1,jaw:key==='A' ? 0 : values[1]*.21};
+  if (key==='X') return speech;
+  if (key==='A') {
+    speech.curve=line(C.mouthLine,3,`M-10 ${-feeling}Q0 ${1+feeling*2} 10 ${-feeling}`);
+    return speech;
+  }
+  // Morph a single outline and clip the teeth and tongue to it. A smile
+  // lifts the corners most where the lips are spread.
+  const [width,h,round,teeth,tongue]=key==='G' ? current :
+    values.map((v,i)=>mix(v,current[i],i===1 ? .18 : .28));
+  const w=width+feeling*(1-round), corner=.7-feeling*2.6*(1-round);
+  const upper=-h*.43, lower=h*.90, bend=w*round;
+  const path=`M${-w} ${corner}C${-bend} ${upper} ${bend} ${upper} ${w} ${corner}C${bend} ${lower} ${-bend} ${lower} ${-w} ${corner}Z`;
+  const clip='crop'+serial++, edge=key==='G' ? 1.1 : -.32*h+teeth;
+  const enamel=teeth>.5 ? `<path fill="${C.teeth}" d="M-15 -12H15V${edge+2.7}Q0 ${edge-2.7} -15 ${edge+2.7}Z"/>` : '';
+  const tip=tongue>.09 ? `<ellipse fill="${C.tongue}" cx="0" cy="${h*(.91-tongue*.74)}" rx="${w*.55}" ry="${h*.25}"/>` : '';
+  speech.curve=`<clipPath id="${clip}"><path d="${path}"/></clipPath><path fill="${C.mouth}" d="${path}"/>`+
+    `<g clip-path="url(#${clip})">${tip}${enamel}</g>`+line(C.mouthLine,EDGE,path);
+  return speech;
+}
+
 // Solve a joint from both ends of a limb. The authored elbow chooses which
 // side of the shoulder-to-hand line to bend toward. A shorter projected limb
 // can point out of the picture plane without stretching to meet a target.
@@ -1348,7 +1395,10 @@ function actorAt(kits, actor, at, cut, clock, actors) {
   const seconds = clock/FPS, flip = actor.flip ? -1 : 1;
   const speechLine = actor.speech.find(item => cut.from+at >= item.startFrame && cut.from+at < item.endFrame);
   const cueOf = frame => { if (!speechLine) return 'X'; const sec = (cut.from+frame-speechLine.startFrame)/FPS; return speechLine.cues.find(([start, end]) => sec >= start && sec < end)?.[2] ?? 'X'; };
-  const cue = cueOf(at), voice = [-2, -1, 0, 1, 2].reduce((sum, d) => sum+openness[cueOf(at+d)], 0)/5;
+  const lips=speechLine?.lips, lipFrame=speechLine ? cut.from+at-speechLine.startFrame : -1;
+  const cue = lips?.[lipFrame] ?? cueOf(at);
+  // Keep the earlier head bob and breath timing independent of lip corrections.
+  const voice = [-2, -1, 0, 1, 2].reduce((sum, d) => sum+openness[cueOf(at+d)], 0)/5;
   // The shoulders can settle past a pose, but the face should stop at its target.
   let facing = mix(p.facing, s.facing, smooth((at-now.frame)/MOVE)), bob = .7*voice, gaze = [0, s.down ? 5 : s.up ? -6 : 0];
   // A named look still points to the partner after crossing to their other side.
@@ -1446,8 +1496,11 @@ function actorAt(kits, actor, at, cut, clock, actors) {
   const crouch = posture === null || !changing.frame ? 0 :
     Math.sin(Math.PI*clamp((at-changing.frame+4)/22,0,1));
   const seatedOffset = posture === null ? 0 : 32*(posture-Number(Boolean(actor.sitting)));
-  const speech = style && articulation(cueOf,at);
-  if (speech) {
+  const feeling = f => ['J','S'].includes(f.mouth) ? 1 : ['N','W','U'].includes(f.mouth) ? -1 : 0;
+  const mood = expression.from ? mix(feeling(expression.from),feeling(expression.to),smooth((at-expression.start)/7)) : feeling(expression.to);
+  const speech = lips ? speakingLips(lips,lipFrame,mood) : style && articulation(cueOf,at);
+  if (speech && !style) speech.onlyLips = true;
+  if (speech && style) {
     const smile = f => f && ['J','S'].includes(f.mouth) ? 1 : 0;
     speech.cheek = expression.from ? mix(smile(expression.from),smile(expression.to),smooth((at-expression.start)/7)) : smile(expression.to);
   }

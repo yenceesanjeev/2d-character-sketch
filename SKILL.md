@@ -173,6 +173,8 @@ Rules for the paid voices:
 6. **Read the `LISTEN` list after every render with a generated voice.** A paid voice has said a short line twice inside one recording, and you cannot hear that. The tool measures each recording and lists any that run too long for their words or hold a silence the words do not explain. Tell the user exactly which lines to play.
 7. **When a take is wrong, change something before paying again.** Asking for the same text again has returned the same fault. If speech is repeated or has extra words, shorten or remove that line's delivery cue first; the changed text makes a new recording by itself. Use `--retake <line id>` only when the words and cue should stay exactly as they are. Either way, tell the user what the line costs (its characters) before sending. The tool keeps the earlier take in `voice/rejected/`.
 
+**Review a recording at its playback speed.** The tool uses the spoken words as a hint and follows the audio. Watch a P or M close, a W release into the next vowel, and a pause settle into the character’s expression. Play the line at normal speed before stepping through it. A recognition warning means the tool heard something different. Listen to the recording before changing the dialogue or ordering a retake. [Timing checks and fallback](references/sketch.md#voice) explain the report.
+
 Details, prices and voice lists are in [references/sketch.md](references/sketch.md#voice).
 
 ## Before you call a video finished

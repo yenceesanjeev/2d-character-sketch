@@ -661,10 +661,12 @@ ElevenLabs was first run end to end on 2026-11-12: a 53 character test line, the
 
 | It reports | Meaning | What to do |
 | --- | --- | --- |
-| Lines matched to the sounds | Rhubarb read the recording and chose a mouth shape for each sound | Nothing |
+| Lines matched to the sounds | Rhubarb measured the recording with the words as a guide, or the take already had measured cues | Check the flagged lines at normal speed |
 | Lines following loudness only | Rhubarb was not found, so the mouth opens and closes with the volume | Fine for a draft. Before anything is called finished, run `install-rhubarb.sh` (ask the user first) or set `RHUBARB` to a copy they have, and render again. Existing recordings are measured again automatically, at no cost: on 2026-11-13, 30 ElevenLabs takes were matched this way without sending anything. |
 | Lines guessed from the words | The line has no recording, so the mouth is timed from syllable counts | Record the line, or accept it only in a silent captioned draft |
-| A flagged line | The mouth is at rest for more than 15% of the loud frames or for 0.3 seconds at a stretch, or open for more than half of the silent frames | Tell the user to watch that line. Usual causes: a recording replaced by hand without its `.json`, or a user's own `audio` file with noise under the speech. |
+| A flagged line | A word mismatch, missing contact, long hold, silent or cut-off recording, timing fallback or unexpected motion in silence | Listen to the named line in context. A long vowel can be intentional and the speech recognizer can miss short words. |
+
+In `plan.json`, each recorded line has a `lips` string with one pose per frame from the start of the line. In `run.json`, look at `lipSync.reports` for each line’s method. `sounds` uses individual sounds, `shapes` uses Rhubarb’s broader shapes, and `previous cues` uses the take’s saved timing. Look for a full closure on M, B and P, top teeth touching the lower lip on F and V, and a spread vowel after the W in “we”. First analysis can take several seconds. The tool reuses the measurements in `voice/lip-cache/` for identical recording bytes and words. No voice request is needed for that step.
 
 A full-size render with any line that is not matched to the sounds says `NOT READY TO SHOW AS FINISHED`. Pass that on; do not call the video done. Measured on 2026-11-12: across 20 ElevenLabs and 21 Mac-voice recordings read by Rhubarb, no loud frame had a resting mouth for more than 0.04 seconds. Rhubarb is built for English; in other languages its shapes are approximate, and this check can only confirm the mouth moves when there is sound.
 
