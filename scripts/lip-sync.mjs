@@ -183,21 +183,20 @@ function landmarks(phones, cues) {
 // Compare in speaking order. A recognizer can split GPU into three letters
 // or insert a filler word even if it found each word in the script.
 function reviewWords(text, heard) {
+  const digits = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
   const tokens = (s) =>
     s
       .toLowerCase()
       .replaceAll('’', "'")
       .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\$(\d)\b(?![.,]\d)/g, (_, n) => digits[n] + (n === '1' ? ' dollar' : ' dollars'))
       .match(/[\p{L}\d']+/gu) ?? [];
   const wanted = tokens(text),
     got = tokens(heard);
-  for (const word of new Set(wanted.filter((w) => /^[a-z]{2,}$/.test(w)))) {
-    for (let i = 0; i + word.length <= got.length; i++)
-      if (got[i].length === 1 && got.slice(i, i + word.length).join('') === word) got.splice(i, word.length, word);
-  }
+  // A split compound ("micro drama") also sounds the same here.
+  if (wanted.join('') === got.join('')) return;
   let i = 0;
   while (i < wanted.length && wanted[i] === got[i]) i++;
-  if (i === wanted.length && i === got.length) return;
   // Do not present the machine's guessed words as a transcript.
   return 'check recognition near “' + wanted.slice(Math.max(0, i - 1), i + 4).join(' ') + '”';
 }
@@ -234,10 +233,12 @@ export function planLips({ phones = [], cues = [], levels, heard }, count, text 
     if (s >= count / FPS || from < 0) continue;
     for (let i = from; i < to; i++) if (track[i] !== 'A' || key === 'A') track[i] = key;
   }
-  // Settle isolated flashes between like poses. Other short transitions
-  // are interpolated by the drawing code, preserving the time of the vowel.
+  // Suppress only a fleeting consonant between like vowels. A vowel
+  // between consonants may be the entire visible beat of a fast syllable.
+  // Use the unfiltered neighbours so one edit never erases the next beat.
+  const raw = track.slice();
   for (let i = 1; i + 1 < count; i++) {
-    if (!contact(track[i]) && track[i - 1] === track[i + 1] && !contact(track[i - 1])) track[i] = track[i - 1];
+    if (raw[i] === 'B' && raw[i - 1] === raw[i + 1] && 'CDEFIR'.includes(raw[i - 1])) track[i] = raw[i - 1];
   }
   const lips = track.join('');
   const report = checkLips(lips, levels, marks);
