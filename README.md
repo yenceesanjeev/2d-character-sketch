@@ -218,7 +218,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 
 - People walk sideways. Use `posture` to sit down or stand up beside a seat, then walk in a later shot. Seat placement is manual. Characters cannot walk toward the camera, pick something up from a surface or hug.
 - A change of room is a hard cut. The camera cannot pan or follow anyone; it can push in slowly.
-- No long coats, dresses, skirts, headscarves or wide-brimmed hats. Clothing is a top, trousers and shoes.
+- Wardrobe choices use the built-in shapes. Set `long` for a coat, `bottom` for a skirt or dress, and `hat` for a headscarf or sunhat. Check the hem and sleeves when the actor sits.
 - One camera angle. Framings crop and zoom the same flat drawing.
 - Sound effects and music are files. The tool mixes them in and makes only twelve plain free ones; anything else comes from you or, paid, from ElevenLabs.
 - Captions and subtitles are timed from the letters in each line, not measured from the sound. The tool does not caption a video it did not make.
