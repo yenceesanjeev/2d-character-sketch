@@ -1,3 +1,23 @@
-{ "id": "mira", "name": "Mira", "description": "Mustard cardigan over a white tee, long dark hair, round steel glasses.",
-  "skin": "#c98f63", "hair": "#2a1f24", "style": "long", "glasses": "steel",
-  "top": "#d3a23a", "front": "open", "inner": "#f3efe6", "sleeve": 0.9, "legs": "#3e4a66", "shoe": "#f1ebdf", "resting": "happy" }
+{
+  "id": "mira",
+  "name": "Mira",
+  "description": "Barista in a green apron, mustard shirt and round glasses.",
+  "skin": "#c68359",
+  "hair": "#382735",
+  "style": "high-puff",
+  "lashes": true,
+  "glasses": "round",
+  "earrings": "#ffc255",
+  "top": "#f4b249",
+  "front": "tee",
+  "apron": "#26746b",
+  "legs": "#465261",
+  "shoe": "#fff3db",
+  "sleeve": 0.46,
+  "resting": "happy",
+  "skinShade": "#a16c4f",
+  "topShade": "#c18d44",
+  "legsShade": "#494b55",
+  "shoeShade": "#c9baa9",
+  "apronShade": "#33625c"
+}

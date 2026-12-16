@@ -1,18 +1,20 @@
 {
-  "sketchSha256": "95832026deb1272bbc5cfe898371f6f8cc7ba32cbc1e56b071cbe52eb3789e47",
-  "toolSha256": "9a8fd8bee5347bfb51acf5df611c1fb855c369f68a609f18b853953f3c0bc9ca",
-  "frames": 299,
-  "duration": 12.458333333333334,
+  "sketchSha256": "0a8c241df101dfe43ee6afe67baacf1d55485e2b10e321e26268034ff367cb92",
+  "toolSha256": "36e7f36481c2ad13898dd81e5a19a1031c094dd92137c4832bb5d21984577191",
+  "frames": 311,
+  "framesDrawn": 311,
+  "framesReused": 0,
+  "duration": 12.958333333333334,
   "size": [
     1920,
     1080
   ],
   "captions": {
-    "style": "bar",
-    "show": "auto",
+    "style": "box",
+    "show": "always",
     "position": "bottom",
-    "names": true,
-    "length": "full"
+    "names": false,
+    "length": "short"
   },
   "scenes": 1,
   "cuts": 4,
@@ -27,7 +29,7 @@
     "characters": 0,
     "credits": 0,
     "rejected": [],
-    "remeasured": 4,
+    "remeasured": 0,
     "mouths": [
       "rhubarb"
     ]
@@ -37,7 +39,57 @@
     "rhubarb": 4,
     "loudness": 0,
     "guessed": 0,
-    "flagged": []
+    "flagged": [],
+    "reports": [
+      {
+        "id": "s01-l01",
+        "method": "sounds",
+        "frames": 80,
+        "contacts": 8,
+        "missed": 0,
+        "holds": 0,
+        "shutWhileLoud": 0.02,
+        "longestShut": 0.04,
+        "openWhileSilent": 0,
+        "why": []
+      },
+      {
+        "id": "s01-l02",
+        "method": "sounds",
+        "frames": 23,
+        "contacts": 1,
+        "missed": 0,
+        "holds": 0,
+        "shutWhileLoud": 0,
+        "longestShut": 0,
+        "openWhileSilent": 0,
+        "why": []
+      },
+      {
+        "id": "s02-l01",
+        "method": "sounds",
+        "frames": 34,
+        "contacts": 1,
+        "missed": 0,
+        "holds": 0,
+        "shutWhileLoud": 0,
+        "longestShut": 0,
+        "openWhileSilent": 0,
+        "why": []
+      },
+      {
+        "id": "s04-l01",
+        "method": "sounds",
+        "frames": 36,
+        "contacts": 1,
+        "missed": 0,
+        "holds": 0,
+        "shutWhileLoud": 0,
+        "longestShut": 0,
+        "openWhileSilent": 0,
+        "why": []
+      }
+    ]
   },
   "warnings": [],
   "streams": [
@@ -46,14 +98,14 @@
       "width": 1920,
       "height": 1080,
       "avg_frame_rate": "24/1",
-      "duration": "12.458333",
-      "nb_read_frames": "299"
+      "duration": "12.958333",
+      "nb_read_frames": "311"
     },
     {
       "codec_type": "audio",
       "avg_frame_rate": "0/0",
-      "duration": "12.458000",
-      "nb_read_frames": "584"
+      "duration": "12.958000",
+      "nb_read_frames": "608"
     }
   ]
 }

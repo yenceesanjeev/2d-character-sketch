@@ -1,3 +1,20 @@
-{ "id": "theo", "name": "Theo", "description": "Teal hoodie, fluffy ginger hair, always holding a mug.",
-  "skin": "#e8b894", "hair": "#b5562b", "style": "fluffy", "top": "#3f8f8a", "front": "hoodie", "legs": "#5a5d66", "resting": "skeptical",
-  "holds": { "standing": "mug" } }
+{
+  "id": "theo",
+  "name": "Theo",
+  "description": "Ginger quiff, freckles and a blue varsity jacket with cream sleeves.",
+  "skin": "#efba94",
+  "hair": "#ac4f33",
+  "style": "pompadour",
+  "freckles": true,
+  "top": "#396584",
+  "inner": "#f5e7cd",
+  "front": "varsity",
+  "legs": "#52484d",
+  "shoe": "#f1e2ce",
+  "resting": "skeptical",
+  "skinShade": "#be9278",
+  "topShade": "#40586d",
+  "innerShade": "#c2b19f",
+  "legsShade": "#514447",
+  "shoeShade": "#bfaea0"
+}

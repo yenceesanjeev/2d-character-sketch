@@ -1,12 +1,20 @@
 # 2D Character Sketch
 
-Turn a script into a short animated scene with a coding agent or the command line. Pick a cast, direct the acting and render locally to a 1920 × 1080 MP4. You can use your own recordings, a local voice or a paid voice service.
+Turn a script into an animated scene with a coding agent or the command line. Pick a cast, give them props and direct the performance. The renderer draws each frame locally and saves a 1920 × 1080 MP4.
 
-[Install](#install) · [Render the example](#meet-the-cast) · [Design a character](references/character.md) · [Direct a sketch](references/sketch.md)
+![Mira holds her order pad while Theo examines a steaming mug in a café with pendant lights, a tiled counter and an espresso machine.](examples/tea.gif)
 
-![A gardener follows a butterfly, tilts her head, opens her eyes wide and smiles as it lands on her hand](examples/butterfly.gif)
+**Tea** · [Render this scene](#render-tea) · [Read the four shots](examples/sketches/tea.json) · [Open the café backdrop](examples/cafe.svg)
 
-*Watch the eyes lead the head turn.* This [expression study](references/script.md#directing-a-demo) uses the skill’s character drawing code with custom animation for the butterfly, labels and greenhouse.
+## Render Tea
+
+After [installing the tools](#install), run this from the repository root. The GIF above is silent. The movie uses a local voice on macOS. Add `--voice none` to render with captions alone.
+
+```sh
+node scripts/sketch.mjs render sketches/tea.json --dir examples
+```
+
+Open `examples/out/tea/sketch.mp4`. To try a different prop, change Mira’s `notepad` to `clipboard` under `holding` in [tea.json](examples/sketches/tea.json) and render again. To move the conversation to another room, change `"set": "cafe.svg"` to `"set": "kitchen"`.
 
 ## Meet the cast
 
@@ -43,23 +51,13 @@ Open `out/meet-the-cast/sketch.mp4`. To change the timing of the greeting, find 
 
 Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 29 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 36 ready-made characters.
 
-```json
-{
-  "id": "mira",
-  "name": "Mira",
-  "skin": "#c98f63",
-  "hair": "#2a1f24",
-  "style": "long",
-  "glasses": "steel",
-  "top": "#d3a23a",
-  "front": "open",
-  "resting": "happy"
-}
-```
+[Mira](examples/characters/mira.json) wears a green apron over a mustard tee. [Theo](examples/characters/theo.json) has freckles, a ginger quiff and a varsity jacket. The sketch assigns their props so you can reuse the cast in another scene.
 
-![Mira's character sheet](examples/characters/mira.sheet.png)
+| [Mira’s character sheet](examples/characters/mira.sheet.png) | [Theo’s character sheet](examples/characters/theo.sheet.png) |
+| --- | --- |
+| ![Mira’s turns, expressions and poses in her café uniform](examples/characters/mira.sheet.png) | ![Theo’s turns, expressions and poses in his varsity jacket](examples/characters/theo.sheet.png) |
 
-For softer outlines, follow the [Colour B recipe](references/character.md#colour-b). For example, pair a cream shirt (`"top": "#eae3ce"`) with a warm edge (`"topShade": "#baafa0"`). You can change the colours and keep the same recorded lines.
+The [Colour B recipe](references/character.md#colour-b) gives each fill a softer edge. Mira’s shirt uses `"top": "#f4b249"` and `"topShade": "#c18d44"`. See [the cast together](examples/characters/cast.png) to compare the colours.
 
 ## Choosing hair and clothes
 
@@ -74,29 +72,28 @@ node scripts/sketch.mjs options clothes nia
 
 ## Make a talking sketch
 
-![Mira offers Theo a drink and tries to pass off coffee as tea](examples/tea.gif)
-
-[Tea](examples/sketches/tea.json) is a four-shot conversation. The GIF is silent. The [render command](#use-it-without-an-agent) adds speech when a voice is available.
-
-Each sketch file describes the room, cast and shots. Recordings set the timing of the dialogue. Here is a shorter version you can edit.
+Each sketch file describes a room, a cast and a list of shots. The recording sets the timing of each line. Here’s a shorter version of [Tea](examples/sketches/tea.json) that uses the same café and props.
 
 ```json
 {
-  "set": "home",
+  "set": "cafe.svg",
   "cast": ["mira", "theo"],
+  "holding": { "mira": "notepad", "theo": "mug" },
   "shots": [
-    { "frame": "wide", "lines": [
-      { "who": "mira", "say": "I made you tea.", "face": "happy", "pose": "offer" },
+    { "frame": "group", "on": ["mira", "theo"], "lines": [
+      { "who": "mira", "say": "I made you tea.", "face": "happy" },
       { "who": "theo", "say": "This is coffee.", "face": "skeptical" }
     ] },
-    { "frame": "close", "on": "mira", "lines": [
+    { "frame": "medium", "on": "mira", "lines": [
       { "who": "mira", "say": "It identifies as tea.", "face": "smug" }
     ] }
   ]
 }
 ```
 
-Every render also writes a contact sheet, one picture per line, which the agent checks before showing you the video.
+Each render includes a contact sheet with one frame per line and one per silent shot. In the full sketch, Theo pauses to examine the mug before conceding “Fine. Good tea.”
+
+![The café conversation in five frames, including Theo’s silent reaction](examples/out/tea/contact-sheet.png)
 
 ### Staging options
 
@@ -107,9 +104,11 @@ Every render also writes a contact sheet, one picture per line, which the agent 
 - Play a **stock gesture** on a chosen word (air quotes, counting on fingers, a facepalm) or a **stock reaction** that ends by itself (a single wink, an eye-roll, a slow double take)
 - Mix in **sound effects and music** from files, including twelve plain free sounds the tool makes (`sounds`).
 
-![Contact sheet for the example sketch](examples/out/tea/contact-sheet.png)
-
 ## Directing a performance
+
+![A gardener follows a butterfly, tilts her head, opens her eyes wide and smiles as it lands on her hand](examples/butterfly.gif)
+
+*Watch the eyes lead the head turn.* This [expression study](references/script.md#directing-a-demo) uses the skill’s character drawing code with custom animation for the butterfly, labels and greenhouse.
 
 Set [performance styles](references/sketch.md#performance-styles) beside the cast, for example `"performance": {"mira":"natural","theo":"reserved"}`. Choose `eager` for a quicker response. In the shot’s `acting` list, give a listener a `focus` cue to move the eyes and a later `look` cue to turn the head. Leave the style out to keep the previous movement.
 
@@ -133,13 +132,13 @@ node scripts/sketch.mjs script sketches/tea.json --dir examples
 
 ```
 Tea
-set: home · cast: mira, theo · pace: normal · captions: bar (auto)
-about 14.8 s · 4 shot(s) · 4 line(s) · 23 words
-
-1. WIDE   0.0–8.0 s
-     MIRA (happy, offer): I made you tea. It took four minutes and all of my patience.
+set: cafe.svg · cast: mira, theo · holding: mira (notepad), theo (mug) · pace: normal · captions: box (always)
+about 15.3 s · 4 shot(s) · 4 line(s) · 23 words
+…
+1. GROUP on mira and theo   0.0–8.0 s
+     MIRA (happy): I made you tea. It took four minutes and all of my patience.
      THEO (skeptical): This is coffee.
-2. CLOSE on mira   8.0–10.7 s
+2. MEDIUM on mira   8.0–10.7 s
      MIRA (smug): It identifies as tea.   [Theo: bored]
 ```
 
@@ -154,7 +153,7 @@ Four styles are built in. Set `"captions": "pop"` at the top of a sketch, or add
 | `outline` | Bold white words with a dark edge, no background |
 | `pop` | A few big words at a time, the word being said in yellow |
 
-![The four caption styles: bar (bottom and top), box, outline and pop](examples/captions.png)
+![Clockwise from top left, the café scene with bar, box, pop and outline captions](examples/captions.png)
 
 Captions can sit at the bottom or the top, with or without names, as two rows or a few words at a time. Without a setting, only lines that have no recording are captioned. When captions change word by word, the timing is estimated from the letters in the line, not measured from the sound.
 
@@ -273,7 +272,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `.env.example` | A template for your paid-voice keys; copy it to `.env.local` and fill it in |
 | `scripts/sketch.test.mjs` | Tests. Run them with `node --test scripts/sketch.test.mjs` |
 | `version.json` | Which snapshot this is |
-| `examples/` | The Tea and Meet the Cast sketches, character files, illustrated previews and Tea subtitles |
+| `examples/` | The Tea and Meet the Cast sketches, café backdrop, character files, previews and Tea subtitles |
 
 ## Where this comes from
 

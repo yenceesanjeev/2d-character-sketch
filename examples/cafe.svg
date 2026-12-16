@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="540" viewBox="0 0 960 540">
+  <title>Corner café</title>
+  <desc>Morning light at a window, cups on an oak shelf, hanging brass lamps and a coral espresso machine below a coffee sign.</desc>
+  <defs>
+    <pattern id="tile" width="44" height="36" patternUnits="userSpaceOnUse">
+      <rect width="44" height="36" fill="#e7e2cd"/>
+      <path fill="#b9ccbd" d="M0 1h43v16H0zM0 19h21v16H0zM23 19h21v16H23z"/>
+    </pattern>
+    <pattern id="oak" width="16" height="120" patternUnits="userSpaceOnUse">
+      <rect width="16" height="120" fill="#94624e"/>
+      <rect width="2" height="120" fill="#845543"/>
+      <rect x="2" width="2" height="120" fill="#a77155"/>
+    </pattern>
+    <g id="lamp">
+      <path stroke="#775b48" stroke-width="3" d="M0-140V-26"/>
+      <rect x="-6" y="-31" width="12" height="13" rx="3" fill="#9a6847"/>
+      <circle cy="1" r="11" fill="#fff7cd"/>
+      <path fill="#d59349" d="M-26 0Q-23-24 0-24T26 0Z"/>
+      <path fill="#efb760" d="M-26 0Q-23-24 0-24Q9-13 10 0Z"/>
+      <rect x="-28" y="-2" width="56" height="4" rx="2" fill="#b97741"/>
+    </g>
+    <g id="cup">
+      <path fill="none" stroke="currentColor" stroke-width="3" d="M8-13Q19-15 16-8Q15-4 9-5"/>
+      <path fill="currentColor" d="M-11-15H11Q11 0 4 0H-4Q-11 0-11-15"/>
+      <path stroke="#fff9ea" stroke-width="2" opacity=".55" d="M-7-12l1 6"/>
+    </g>
+    <g id="greens">
+      <path fill="#4d8272" d="M0 0Q-9-51-42-44Q-39-14 0 0M-3-4Q0-45 42-49Q37-16-3-4"/>
+      <path fill="#659174" d="M0-4Q-23-43-7-71Q18-55 0-4M3-1Q23-33 49-14Q37 1 3-1"/>
+      <path fill="#8aab73" d="M0 0Q-23-31-49-20Q-30 4 0 0M1-6Q-10-46 17-57Q26-26 1-6"/>
+      <path fill="#497764" d="M-4 0Q-23-14-14-43Q7-31-4 0M0 0Q12-34 27-26Q23-4 0 0"/>
+      <rect x="-25" y="-8" width="50" height="9" rx="3" fill="#d9845d"/>
+      <path fill="#bf6c4f" d="M-22 1H22L17 30H-17Z"/>
+      <path fill="#d98a62" d="M-22 1H9L7 30H-17Z"/>
+    </g>
+    <g id="jar">
+      <rect x="-12" y="-34" width="24" height="34" rx="4" fill="#fff3d7"/>
+      <rect x="-13" y="-36" width="26" height="6" rx="2" fill="#a7724f"/>
+      <rect x="-7" y="-22" width="14" height="11" rx="2" fill="#d9975a"/>
+      <path stroke="#fff3d7" stroke-width="2" d="M-4-17H4"/>
+    </g>
+  </defs>
+  <rect width="960" height="540" fill="#f0dbbb"/>
+  <rect width="960" height="234" fill="#f4e4cc"/>
+  <rect y="234" width="960" height="100" fill="url(#tile)"/>
+  <rect y="232" width="960" height="5" fill="#b0bdab"/>
+  <rect y="418" width="960" height="122" fill="#dfbc93"/>
+  <path stroke="#caa882" stroke-width="2" d="M0 463H960M0 515H960M166 463V515M690 463V515M360 515V540"/>
+  <!-- Window and striped awning -->
+  <rect x="721" y="18" width="220" height="378" rx="10" fill="#a7795b"/>
+  <rect x="730" y="27" width="202" height="359" fill="#bcdeda"/>
+  <path fill="#edf5df" d="M730 150q8-17 24-13q10-28 40-3q18-3 22 16ZM840 102q10-20 30-16q27-24 52 16Z"/>
+  <path fill="#92b6b0" d="M730 298V218H760V190H817V230H848V157H913V215H932V298Z"/>
+  <path fill="#ccdfcf" d="M772 203h11v18h-11zM792 203h11v18h-11zM861 170h16v23h-16zM886 170h16v23h-16z"/>
+  <path fill="#90ad80" d="M730 314V248Q767 214 798 260Q804 235 838 243Q860 209 898 231Q910 209 932 216V314Z"/>
+  <path fill="#648e79" d="M730 314V295Q775 243 826 281Q886 236 932 282V314Z"/>
+  <path stroke="#fff9e5" stroke-width="6" d="M832 34V326M730 173H932"/>
+  <path fill="#f9eccf" d="M730 22H932V99q-17 32-34 0q-17 32-34 0q-17 32-34 0q-17 32-34 0q-17 32-34 0q-16 32-32 0Z"/>
+  <path fill="#d88969" d="M730 22H762V99q-16 32-32 0ZM796 22H830V99q-17 32-34 0ZM864 22H898V99q-17 32-34 0Z"/>
+  <!-- Crockery -->
+  <rect x="21" y="64" width="213" height="169" rx="6" fill="#dbbd97"/>
+  <rect x="31" y="72" width="193" height="155" fill="#b58b68"/>
+  <path fill="#d9a87d" d="M18 143H237V152H18ZM18 222H237V231H18Z"/>
+  <use xlink:href="#jar" transform="translate(105 143) scale(1.24)"/>
+  <use xlink:href="#jar" transform="translate(142 143) scale(1.24)"/>
+  <use xlink:href="#greens" transform="translate(194 124) scale(.62)"/>
+  <g color="#f8efdc">
+    <use xlink:href="#cup" transform="translate(55 222) scale(1.4)"/>
+    <use xlink:href="#cup" transform="translate(103 222) scale(1.4)"/>
+    <use xlink:href="#cup" transform="translate(151 222) scale(1.4)"/>
+    <use xlink:href="#cup" transform="translate(195 222) scale(1.4)"/>
+  </g>
+  <use xlink:href="#cup" color="#bed4bf" transform="translate(151 201) scale(1.4)"/>
+  <use xlink:href="#cup" color="#bed4bf" transform="translate(195 201) scale(1.4)"/>
+  <!-- Pendant lights and a painted wall sign -->
+  <use xlink:href="#lamp" transform="translate(407 112) scale(.76)"/>
+  <use xlink:href="#lamp" transform="translate(546 112) scale(.76)"/>
+  <g transform="translate(477 155) scale(.94)">
+    <circle cy="4" r="47" fill="#d9bc94"/>
+    <circle r="47" fill="#49746b" stroke="#385e56" stroke-width="2"/>
+    <circle r="41" fill="none" stroke="#eec484" stroke-width="1.5"/>
+    <path fill="#fdf0d5" d="M-20-4H16Q16 17 5 17H-9Q-20 17-20-4Z"/>
+    <path fill="none" stroke="#fdf0d5" stroke-width="3" stroke-linecap="round" d="M15 0Q31-3 22 8Q19 12 13 11M-21 21H21M-7-11Q-3-15-7-19T-7-28M4-11Q8-15 4-19T4-28"/>
+  </g>
+  <!-- Oak counter and espresso machine -->
+  <rect x="0" y="334" width="960" height="97" fill="#714f44"/>
+  <rect y="341" width="960" height="79" fill="url(#oak)"/>
+  <rect y="338" width="960" height="9" fill="#8c583f" opacity=".55"/>
+  <rect y="321" width="960" height="18" rx="4" fill="#875942"/>
+  <rect y="321" width="960" height="9" rx="3" fill="#ac7854"/>
+  <g transform="translate(462 321)">
+    <rect x="-58" y="-68" width="116" height="68" rx="6" fill="#885341"/>
+    <rect x="-48" y="-45" width="96" height="41" fill="#623f33"/>
+    <rect x="-60" y="-80" width="120" height="42" rx="9" fill="#be6750"/>
+    <rect x="-56" y="-76" width="112" height="4" rx="2" fill="#dc8568"/>
+    <rect x="-58" y="-86" width="116" height="6" rx="2" fill="#8c5d47"/>
+    <circle cy="-56" r="12" fill="#f5e7cd" stroke="#80493d" stroke-width="3"/>
+    <path stroke="#76564c" stroke-width="2" d="M0-56l5-5"/>
+    <path stroke="#f3ce8b" stroke-width="5" stroke-linecap="round" d="M-41-56H-34M-27-56H-26M26-56H27M34-56H41"/>
+    <path stroke="#bcbdb0" stroke-width="6" d="M-23-38V-29M23-38V-29"/>
+    <path stroke="#423c36" stroke-linecap="round" stroke-width="5" d="M-43-33H-17M17-33H43"/>
+    <rect x="-56" y="-8" width="112" height="7" rx="2" fill="#bbbab0"/>
+    <g color="#fff2d7">
+      <use xlink:href="#cup" x="-23" y="-8"/>
+      <use xlink:href="#cup" x="21" y="-8"/>
+      <use xlink:href="#cup" x="-38" y="-86"/>
+      <use xlink:href="#cup" x="-6" y="-86"/>
+      <use xlink:href="#cup" x="26" y="-86"/>
+    </g>
+  </g>
+  <use xlink:href="#greens" transform="translate(551 301) scale(.65)"/>
+  <use xlink:href="#greens" transform="translate(91 294) scale(.9)"/>
+  <use xlink:href="#greens" transform="translate(858 286) scale(1.15)"/>
+</svg>

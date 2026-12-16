@@ -1,16 +1,27 @@
 1
-00:00:00,500 --> 00:00:04,083
-Mira: I made you tea. It took four
-minutes and all of my patience.
+00:00:00,500 --> 00:00:01,466
+I made you tea.
 
 2
-00:00:04,167 --> 00:00:05,375
-Theo: This is coffee.
+00:00:01,466 --> 00:00:02,867
+It took four minutes and all
 
 3
-00:00:06,125 --> 00:00:07,792
-Mira: It identifies as tea.
+00:00:02,867 --> 00:00:04,083
+of my patience.
 
 4
-00:00:10,208 --> 00:00:11,958
-Theo: Fine. Good tea.
+00:00:04,167 --> 00:00:05,375
+This is coffee.
+
+5
+00:00:06,125 --> 00:00:07,792
+It identifies as tea.
+
+6
+00:00:10,708 --> 00:00:11,333
+Fine.
+
+7
+00:00:11,333 --> 00:00:12,458
+Good tea.
