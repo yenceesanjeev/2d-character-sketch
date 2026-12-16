@@ -116,6 +116,22 @@ Everything is drawn by code, so the design is kept to what code draws well. Earl
 
 Looks that were tried and rejected, so do not steer back to them: detailed outlined cutouts ("too robotic"), white eyes that touch, round heads with wide bodies ("too chubby"), rings of curls, dark collar shapes at the neck, and long hair drawn as one block under the chin ("it looks like a beard"). Long hair now falls in two locks beside the jaw and leaves the neck clear.
 
+## Colour B
+
+Use the soft palette for *Are We in a Sitcom*. For another production, follow its own colour direction. B uses flat fills and edges derived from each fill. Leave out Colour E’s sunbeams, ink outlines and paper texture. B is a drawing recipe. The sketch command has no palette switch.
+
+These are two examples from the same room. Keep each character’s own complexion and costume when adapting the look.
+
+| Part | First character | Second character |
+| --- | --- | --- |
+| `skin` / `skinShade` | `#e6bda5` / `#b89484` | `#f0c9b5` / `#be9d8f` |
+| `hair` | `#392c2c` | `#b77e54` |
+| `top` / `topShade` | `#eae3ce` / `#baafa0` | `#9c516e` / `#844a5e` |
+
+- Set the five edge colours explicitly for `skin`, `top`, `inner`, `legs` and `shoe`. For each red, green and blue channel, round 69% of the chosen fill plus 31% of the corresponding channel in `#503a39`. The default shades use a different calculation.
+- For custom office artwork use wall `#c8cbc0` and desk `#b69b7c`. Soften secondary room details by mixing their original colours 34% toward `#a9b5b4`. Use 21% for foreground desk details so they stand out. Edit the set artwork separately from the character file.
+- Apply the colours once, starting from the source drawings. Check a wide shot, the reverse view, wardrobe changes, sheets and any actors layered over live footage. Leave camera footage, screen captures, titles and archive clips in their original colours. Compare the actual export with the reference frame, especially at cuts between reused and redrawn shots.
+
 ## Making characters different from each other
 
 Only a few things vary, so choose them on purpose:

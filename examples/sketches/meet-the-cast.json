@@ -1,0 +1,110 @@
+{
+  "title": "Meet the cast",
+  "scenes": [
+    {
+      "set": "park",
+      "cast": [
+        {
+          "id": "asha",
+          "x": 165
+        },
+        {
+          "id": "otis",
+          "x": 670
+        }
+      ],
+      "shots": [
+        {
+          "frame": "wide",
+          "hold": 2.7,
+          "acting": [
+            {
+              "who": "asha",
+              "at": 0.1,
+              "walk": {
+                "to": 405,
+                "seconds": 1.95
+              }
+            },
+            {
+              "who": "otis",
+              "at": 1.45,
+              "gesture": "wave-hello"
+            }
+          ]
+        }
+      ],
+      "performance": {
+        "asha": "natural",
+        "otis": "natural"
+      }
+    },
+    {
+      "set": "corridor",
+      "cast": [
+        "nia",
+        "ren"
+      ],
+      "shots": [
+        {
+          "frame": "wide",
+          "hold": 2.65,
+          "acting": [
+            {
+              "who": "nia",
+              "at": 0.4,
+              "pose": "offer",
+              "look": "ren"
+            },
+            {
+              "who": "ren",
+              "at": 1.15,
+              "motion": "nod-once",
+              "face": "happy"
+            }
+          ]
+        }
+      ],
+      "performance": {
+        "nia": "natural",
+        "ren": "natural"
+      }
+    },
+    {
+      "set": "home",
+      "cast": [
+        {
+          "id": "eli",
+          "sit": true
+        },
+        {
+          "id": "jules",
+          "sit": true
+        }
+      ],
+      "shots": [
+        {
+          "frame": "wide",
+          "hold": 2.8,
+          "acting": [
+            {
+              "who": "eli",
+              "at": 0.1,
+              "look": "jules",
+              "pose": "thinker"
+            },
+            {
+              "who": "jules",
+              "at": 0.55,
+              "gesture": "shrug"
+            }
+          ]
+        }
+      ],
+      "performance": {
+        "eli": "natural",
+        "jules": "natural"
+      }
+    }
+  ]
+}

@@ -66,6 +66,8 @@ Read [references/character.md](references/character.md) first. It has the fields
 4. Fix and redraw until it reads well. Do several passes before showing anyone.
 5. Show the sheet, and say what you changed and what is still weak.
 
+For *Are We in a Sitcom*, use [Colour B](references/character.md#colour-b) across the drawn cast and sets, including overlays and costume changes. Check the exported frames against the soft palette.
+
 **Compare one change at a time.** Run `options hair <id>` and `options clothes <id>` before choosing. Each redraws the same person. Keep the file's colours, sleeve length and accessories in mind. A hat may cover the hair and an apron may hide a new pocket. For a new combination, inspect a turn, a sitting pose and a walk. Check that hands, eyebrows and the mouth stay clear. The new examples are design options awaiting user review.
 
 With two or more characters, every `sheet` run also redraws `characters/cast.png`, everyone side by side. Use it to check they read as different people: different silhouette, hair and top colour.
@@ -79,6 +81,8 @@ node SKILL/scripts/sketch.mjs say mira "It identifies as tea." --face smug --pos
 Options: `--face <expression>`, `--pose <pose>`, `--frame wide|medium|close`, `--set <room>`, `--draft`. The names are listed on the character's sheet and in [references/sketch.md](references/sketch.md). Use `--draft` while trying faces and poses, then run once without it for the clip you hand over. Each different line gets its own folder, named from its first words. Look at the `contact-sheet.png` in that folder before showing the video.
 
 ## Prepare the script
+
+For satire, start with [the behaviour being satirised](references/script.md#writing-satire). If a pitch misses, revisit the situation and the choices people make before offering alternate punchlines. Keep your diagnosis separate from the user's feedback.
 
 Read [references/script.md](references/script.md) first. Do this before any sketch, whichever way the request arrives:
 
@@ -111,6 +115,8 @@ Read [references/sketch.md](references/sketch.md) first. It has the file format,
 6. Render full size (drop `--draft`) and give the user the video path.
 
 A mistake in a file stops the run with a list of every problem and the allowed values. Fix them all and run again.
+
+**For an explainer or screen demo**, [plan the cutaways and timing](references/script.md#directing-a-demo). Let the speaker establish context, use a distinct character on white for an annotated example and trim empty holds before changing delivery speed. Keep step names above the interface and speech below it.
 
 ## Captions
 
@@ -192,6 +198,8 @@ These come from review rounds on real videos made with these characters. Each on
 9. **Sound:** every sound file exists and is placed, and you have said that you cannot hear the mix.
 
 A render that passes every check can still be a bad video. The checks find faults; they do not find quality. Say what you think is weak.
+
+**Revising a recording or cut.** Match each time note to the line and spoken phrase in the reviewed movie. Find that phrase again after trims move later shots. Apply approved wording fixes to both speech and captions and preserve the supplied draft. Reuse takes with matching words, voice and settings. A palette change needs new drawings but can keep the audio. Check the mouth against speech at playback speed even when the audio starts on the correct frame.
 
 **Small edits.** Keep the same sketch name and draft setting for a revision. The tool reuses matching video pieces under `out/<name>/frame-cache/` and reports frames drawn and reused. A short change costs at most the one-second pieces it touches. A different duration can move later shots without changing their drawings. Check the first and last changed frames and the next shot. The mix, subtitles and verification run again. Keep reviewed videos separately before replacing them.
 

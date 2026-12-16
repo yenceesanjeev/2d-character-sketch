@@ -1,10 +1,34 @@
-# 2d-character-sketch
+# 2D Character Sketch
 
-An agent skill that makes simple 2D cartoon characters and short talking sketch videos. Everything is drawn by code on your own machine, so a render costs nothing and the same input always gives the same video.
+Turn a script into a short animated scene with a coding agent or the command line. Pick a cast, direct the acting and render locally to a 1920 × 1080 MP4. You can use your own recordings, a local voice or a paid voice service.
 
-![A four-shot sketch with two characters](examples/tea.gif)
+[Install](#install) · [Render the example](#meet-the-cast) · [Design a character](references/character.md) · [Direct a sketch](references/sketch.md)
 
-Ask your coding agent for any of these and it follows the skill:
+![A gardener follows a butterfly, tilts her head, opens her eyes wide and smiles as it lands on her hand](examples/butterfly.gif)
+
+*Watch the eyes lead the head turn.* This [expression study](references/script.md#directing-a-demo) uses the skill’s character drawing code with custom animation for the butterfly, labels and greenhouse.
+
+## Meet the cast
+
+![Asha walks up to Otis, who waves. Nia gestures and Ren nods. Eli thinks while Jules shrugs.](examples/meet-the-cast.gif)
+
+The three scenes above use six built-in characters. After [installing the tools](#install), run these commands from the repository root to render [the same sketch](examples/sketches/meet-the-cast.json) without a voice service.
+
+```sh
+node scripts/sketch.mjs starters asha otis nia ren eli jules
+node scripts/sketch.mjs render examples/sketches/meet-the-cast.json --voice none
+```
+
+Open `out/meet-the-cast/sketch.mp4`. To change the timing of the greeting, find `wave-hello` in the sketch and change Otis’s `at` from `1.45` to `0.5`. Render again and watch how much earlier he notices Asha.
+
+<details>
+<summary>See all 36 starter characters</summary>
+
+![All 36 starter characters with names, hairstyles and outfits](examples/starters.png)
+
+</details>
+
+## Try it with an agent
 
 - "Build me a character: a tired barista with a green apron." You get a character sheet.
 - "Make her say: we are out of oat milk." You get a short lip-synced clip.
@@ -15,9 +39,7 @@ Ask your coding agent for any of these and it follows the skill:
 - "Show me some ready-made characters." You get a line-up of 36 starters to pick from and change.
 - "Four people on a Zoom stand-up." You get square video-call tiles, with everyone facing their own camera.
 
-The preview above was rendered from [examples/sketches/tea.json](examples/sketches/tea.json). It is a silent GIF; the rendered video has speech.
-
-## What a character is
+## Design a character
 
 Each character has one small JSON file. It describes their hair, accessories, height, skin and clothes. They all share 54 expressions, 25 stock gestures, 29 timed movements and 50 stock reactions. Run `node scripts/sketch.mjs starters` to see the 36 ready-made characters.
 
@@ -37,6 +59,8 @@ Each character has one small JSON file. It describes their hair, accessories, he
 
 ![Mira's character sheet](examples/characters/mira.sheet.png)
 
+For softer outlines, follow the [Colour B recipe](references/character.md#colour-b). For example, pair a cream shirt (`"top": "#eae3ce"`) with a warm edge (`"topShade": "#baafa0"`). You can change the colours and keep the same recorded lines.
+
 ## Choosing hair and clothes
 
 There are **32 hairstyles** and **14 tops**. Try the same hairstyle on a different outfit by changing `style` and `front` independently. Asha wears a kurta with a low bun. Nia pairs a high puff with a blazer. See the [character reference](references/character.md) for all the names, colours and sleeve lengths.
@@ -48,9 +72,13 @@ node scripts/sketch.mjs options hair nia
 node scripts/sketch.mjs options clothes nia
 ```
 
-## What a sketch is
+## Make a talking sketch
 
-A sketch is one JSON file: a room, a cast, and a list of shots. Each shot has a framing and its lines. You never write timestamps; the tool times everything from the recordings.
+![Mira offers Theo a drink and tries to pass off coffee as tea](examples/tea.gif)
+
+[Tea](examples/sketches/tea.json) is a four-shot conversation. The GIF is silent. The [render command](#use-it-without-an-agent) adds speech when a voice is available.
+
+Each sketch file describes the room, cast and shots. Recordings set the timing of the dialogue. Here is a shorter version you can edit.
 
 ```json
 {
@@ -70,14 +98,14 @@ A sketch is one JSON file: a room, a cast, and a list of shots. Each shot has a 
 
 Every render also writes a contact sheet, one picture per line, which the agent checks before showing you the video.
 
-A sketch can also:
+### Staging options
 
-- move between rooms as **scenes** in one file, with **title cards** such as "Three days later";
-- choose from **39 rooms**, including a home, park, office, café and video call, or use your own SVG backdrop
-- seat people on a sofa or a bench, walk them into and out of frame, and have two of them **high-five, shake hands, bump fists or hand something over**;
-- put a prop in someone's hand, from a mug or a microphone to a trophy;
-- play a **stock gesture** on a chosen word (air quotes, counting on fingers, a facepalm) or a **stock reaction** that ends by itself (a single wink, an eye-roll, a slow double take);
-- mix in **sound effects and music** from files, including twelve plain free sounds the tool makes (`sounds`).
+- Move between rooms as **scenes** in one file, with **title cards** such as "Three days later"
+- Choose from **39 rooms**, including a home, park, office, café and video call, or use your own SVG backdrop
+- Seat people on a sofa or a bench, walk them into and out of frame, and have two of them **high-five, shake hands, bump fists or hand something over**
+- Put a prop in someone's hand, from a mug or a microphone to a trophy
+- Play a **stock gesture** on a chosen word (air quotes, counting on fingers, a facepalm) or a **stock reaction** that ends by itself (a single wink, an eye-roll, a slow double take)
+- Mix in **sound effects and music** from files, including twelve plain free sounds the tool makes (`sounds`).
 
 ![Contact sheet for the example sketch](examples/out/tea/contact-sheet.png)
 
@@ -177,7 +205,7 @@ The skill is a set of instructions plus one command-line tool, and the tool work
 ```sh
 node scripts/sketch.mjs sheet --dir examples                    # draw every character sheet
 node scripts/sketch.mjs say theo "This is coffee." --dir examples
-node scripts/sketch.mjs render sketches/tea.json --dir examples  # the sketch above
+node scripts/sketch.mjs render sketches/tea.json --dir examples  # the Tea conversation
 ```
 
 Add `--draft` for a fast half-size render. The file formats are documented in [references/character.md](references/character.md) and [references/sketch.md](references/sketch.md).
@@ -210,7 +238,7 @@ SARVAM_API_KEY=your-key
 
 The tool never prints a key, refuses a key file that git is not ignoring, and sends nothing to a paid service until you pass a cap on the characters of text it may send (`--max-chars`). Recordings are kept, so an unchanged line is never charged twice. `node scripts/sketch.mjs credits` shows how many ElevenLabs credits you have left, and the readable script shows what a sketch would cost before anything is sent. After a paid render the tool lists any recording that runs suspiciously long for its words, so you know which lines to play.
 
-Mouth shapes match the spoken sounds when Rhubarb Lip Sync is installed (see Install). Every new recording, from any voice, is then matched when it is made, recordings made earlier are matched again for free, and every render prints a `LIP SYNC` check that flags any line where mouth and sound disagree. Without Rhubarb, mouths open and close with the loudness of the recording, and a full-size render says it is not ready to show as finished.
+**Checking lip sync.** Version 0.22.0 uses the words as a hint and follows the recording to time mouth shapes, including short vowels and pauses. Install [Rhubarb Lip Sync](#install) for sound-based matching. Without it, the mouth follows loudness. Read the `LIP SYNC` report, then watch a line at normal speed. Check that the lips meet on a P or M and that the mouth settles during a pause. You can run this check again with existing recordings.
 
 You are responsible for the licence terms of whichever voice you use, including the system voices on your computer, before you publish a video.
 
@@ -236,6 +264,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `references/` | The character fields, the sketch file format, and how to prepare a script |
 | `scripts/sketch.mjs` | The command-line tool |
 | `scripts/cutout-draw.mjs`, `scripts/cutout-sets.mjs` | The drawing code: characters, expressions, poses and rooms |
+| `scripts/lip-sync.mjs` | Measures recorded speech and times mouth shapes at 24 frames per second |
 | `scripts/frame-cache.mjs` | Encodes changed pictures and joins the pieces |
 | `scripts/captions.mjs` | The caption styles and the subtitle file |
 | `scripts/install-openvoice.sh`, `scripts/openvoice_tts.py` | The optional free local voice: its installer and the script that speaks |
@@ -244,7 +273,7 @@ You are responsible for the licence terms of whichever voice you use, including 
 | `.env.example` | A template for your paid-voice keys; copy it to `.env.local` and fill it in |
 | `scripts/sketch.test.mjs` | Tests. Run them with `node --test scripts/sketch.test.mjs` |
 | `version.json` | Which snapshot this is |
-| `examples/` | Two characters, one sketch and their rendered output, including its subtitle file |
+| `examples/` | The Tea and Meet the Cast sketches, character files, illustrated previews and Tea subtitles |
 
 ## Where this comes from
 
